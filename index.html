@@ -98,6 +98,7 @@ kbd{font:12px "Chakra Petch",sans-serif;background:#0b2b35;border:1px solid #2c5
 @media(max-width:480px){.wrap{padding:8px 6px 30px}.console{padding:8px 8px 16px}.bezel{padding:6px 6px 8px}header{margin-bottom:8px}}
 .ov details{margin:8px 0;color:#b6c0d4}.ov summary{cursor:pointer;color:#9fe3db;min-height:32px;display:flex;align-items:center}
 .lead{font-size:16px}
+.plan{font:9px/2 "Press Start 2P",monospace;background:#0b1430;border:1px solid #2a4a8a;border-radius:8px;padding:8px 12px;margin:8px 0;color:#e7eef0}.plan .ka{color:#ffb066}.plan .kb{color:#59d0ff}.plan small{display:block;font:12px/1.4 system-ui,sans-serif;color:#9aa6c2;margin-top:4px}
 .hs{display:grid;gap:3px;margin:8px 0;font:10px/1.6 "Press Start 2P",monospace}
 .hs div{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;background:#0f1834;border-radius:5px;padding:6px 10px}
 .hs div.me{background:#3a2a08;color:#ffd34d}.hs i{font-style:normal;color:#7d86a0}.hs b{font-weight:400;text-align:right;white-space:nowrap}
@@ -248,6 +249,15 @@ const MIS=[
 ];
 const SOON=['Constellation','Debris field','Hurricane alley','The Jammer (boss)'];
 const SHORT={1:['Your first customer, the Coast Guard, needs ships imaged.','NEW · SPOT WITH A'],2:['Fields come in rows. Sweep them in one go with B.','NEW · STRIP WITH B + GAIN'],3:['Wildfires break out. Image them and get the data down before the deadline.','NEW · DEADLINES'],4:['Image the ringed sites, then match their angle next orbit to see what changed.','NEW · CHANGE DETECTION'],5:['Night and cloud. Some boats hide: find them with B, identify them with A.','NEW · TIP AND CUE'],6:['Targets pop up for seconds. Keep radar time in reserve.','NEW · POP-UPS'],7:['A typhoon is heading for a megacity. Three orbits, three phases.','BOSS · EVERYTHING YOU LEARNED']};
+/* the plan: three steps per mission, shown in the briefing and on screen when the mission starts */
+const PLAN={1:['1 AIM TILL INC IS GREEN','2 HOLD A, LET GO IN GREEN','3 KEEP BEAM ON THE SHIP'],
+ 2:['1 SET ANGLE, THEN HOLD B','2 UP/DOWN: GAIN IN GREEN','3 FOREST GRADE A: USE A'],
+ 3:['1 FIRE ALERT: IMAGE IT','2 DOWNLINK BEFORE DEADLINE','3 KEEP MEMORY FREE FOR IT'],
+ 4:['1 ORBIT 1: IMAGE RINGS','2 LATER: WAIT FOR GREEN','3 SHOOT: CHANGE MAP +400'],
+ 5:['1 B FIRST: SWEEP THE SEA','2 GAIN HIGH: ? CONTACTS','3 THEN A ON EACH ?'],
+ 6:['1 SAVE RADAR TIME','2 POP-UP! DROP EVERYTHING','3 A: TRACK IT AS IT MOVES'],
+ 7:['1 ORBIT 1: A ON DISTRICTS','2 STORM: B. ORBIT 2: SOS','3 ORBIT 3: SAME ANGLES']};
+const planHTML=id=>PLAN[id]?`<div class="plan">${PLAN[id].map(l=>`<div>${l.replace(/\bA\b/g,'<span class="ka">A</span>').replace(/\bB\b/g,'<span class="kb">B</span>')}</div>`).join('')}<small>Images pay out when they reach a ground station.</small></div>`:'';
 /* play-not-read tutorials: shown on a mission's first play, one prompt at a time */
 const near=(f,r)=>g.targets.some(t=>f(t)&&Math.abs(wd(t.x-satX(me())))<r);
 const TUT={
@@ -482,6 +492,7 @@ function newMission(cfg,state='play'){
  const n=cfg.free?1+UU().sats:1;for(let i=0;i<n;i++)g.sats.push({store:[],budget:0,off:homeOff(cfg)+i*W/n,wasIn:false,inSt:null,acc:rnd(2,6)});
  if(cfg.daily)seeded('p',()=>{g.popT=rnd(5,9)});
  startOrbit();
+ if(state==='play'&&PLAN[cfg.id]&&!cfg.free&&!g.banner)g.banner={l:PLAN[cfg.id],c:'#1d3a6a',t:5};
 }
 function startOrbit(){seeded('w',startOrbit0)}
 function startOrbit0(){
@@ -989,7 +1000,7 @@ function menu(){
 function brief(m){
  g.state='brief';g.pick=m;
  show(`<h2>${m.boss?'BOSS':'MISSION '+m.id}: ${m.n.toUpperCase()}</h2>
- <p class="lead">${SHORT[m.id][0]}</p><p class="newchip">${SHORT[m.id][1]}</p>
+ <p class="lead">${SHORT[m.id][0]}</p><p class="newchip">${SHORT[m.id][1]}</p>${planHTML(m.id)}
  ${P.stars[m.id]>0?'':'<p>You will be guided step by step in the mission.</p>'}
  <div class="row"><button class="btn" data-a="launch">LAUNCH</button><button class="btn alt" data-a="menu">BACK</button></div>
  <h3><span>TASKING ORDERS</span><span>${m.orb} ORBITS</span></h3>
