@@ -1099,7 +1099,7 @@ OV.addEventListener('click',e=>{
  else if(a==='resume'){g.state='play';hide()}
  else if(a==='endnow'){if(g.cfg.ops)opsOver();else missionEnd()}
  else if(a==='mus')togMus();
- else if(a==='snd'||a==='dmg'){if(a==='snd')P.snd=!P.snd;else P.dmg=!P.dmg;save();b.textContent=a==='snd'?`SOUND ${P.snd?'ON':'OFF'}`:`GREEN SCREEN ${P.dmg?'ON':'OFF'}`}
+ else if(a==='snd'||a==='dmg'){if(a==='snd'){P.snd=!P.snd;if(P.snd)au();else{if(silEl){silEl.pause();silEl=null}try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}}}else P.dmg=!P.dmg;save();b.textContent=a==='snd'?`SOUND ${P.snd?'ON':'OFF'}`:`GREEN SCREEN ${P.dmg?'ON':'OFF'}`}
 });
 
 /* ---------- input ---------- */
@@ -1161,7 +1161,13 @@ addEventListener('keyup',e=>{if(KM[e.key])inp[KM[e.key]]=false});
 addEventListener('blur',()=>{inp.left=inp.right=inp.up=inp.down=inp.a=inp.b=false});
 
 /* ---------- sound ---------- */
-function au(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(ac&&ac.state==='suspended')ac.resume().catch(()=>{})}
+/* iPhone: Web Audio is silenced by the ring/silent switch unless the page's audio session is "playback".
+   Newer iOS has navigator.audioSession; older iOS needs a silent HTML audio element playing in a loop. */
+let silEl=null;
+function iosSession(){if(!P.snd)return;try{if(navigator.audioSession){if(navigator.audioSession.type!=='playback')navigator.audioSession.type='playback';return}}catch(e){}
+ if(!silEl&&/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){try{silEl=new Audio('data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');silEl.loop=true;silEl.setAttribute('playsinline','');silEl.play().catch(()=>{silEl=null})}catch(e){silEl=null}}}
+function au(){if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}iosSession();if(ac&&ac.state!=='running')ac.resume().catch(()=>{})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac&&ac.state!=='running')ac.resume().catch(()=>{})});
 function tone(type,f0,f1,dur,vol,delay=0){if(!ac||!P.snd)return;const t=ac.currentTime+delay,o=ac.createOscillator(),n=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);n.gain.setValueAtTime(vol,t);n.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(n);n.connect(ac.destination);o.start(t);o.stop(t+dur+.03)}
 const chirp=e=>tone('sawtooth',220,1400+e*12,.18,.035+e*.0005);
 const echo=ok=>tone('square',ok?880:240,ok?1320:150,.12,.035);
@@ -1274,7 +1280,7 @@ function loop(now){
  if(live)update(dt*(g.tempo||1),dt);else if(g.state==='menu'||g.state==='brief'||g.state==='title')g.t=(g.t+dt)%OT;
  musWant();draw();requestAnimationFrame(loop);
 }
-addEventListener('touchend',()=>au(),{passive:true});
+addEventListener('touchend',()=>au(),{passive:true});addEventListener('click',()=>au(),{passive:true});
 try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
 title();
 if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').catch(()=>{});
