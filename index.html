@@ -62,6 +62,7 @@ button.on,button:active{translate:0 3px;box-shadow:none}
 .btn.alt{background:#2b3557;color:#e7eef0;box-shadow:0 3px 0 #141a2e}
 .btn:disabled{background:#2a3148;color:#7d86a0;box-shadow:none;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.hd h2{margin-top:6px}.btn.sm{font-size:8px;padding:8px 10px;min-height:36px;flex:none}
 .mis{display:grid;gap:6px;margin:8px 0}
 .mi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;text-align:left;background:#0f1834;border:1px solid #27325c;border-radius:8px;padding:10px 12px;color:#e7eef0;min-height:48px;font-size:9px;line-height:1.5}
 .mi em{font-style:normal;color:#ffd34d;white-space:nowrap;font-size:11px}
@@ -71,6 +72,8 @@ button.on,button:active{translate:0 3px;box-shadow:none}
 .mi:disabled{opacity:.55;cursor:default}
 .mi.next{border-color:var(--fire)}
 .mi.boss{border-color:#ff5a4a;background:#2a1012}.mi.boss b{color:#ff8a5a}
+.mi.daily{border-color:#ffd34d;background:#221d08}.mi.daily b{color:#ffd34d}.mi.daily:disabled{border-color:#3a3320;background:transparent}
+.sharebox{width:100%;min-height:120px;font:13px/1.4 monospace;background:#0b0f1e;color:#e7eef0;border:1px solid #2a3350;border-radius:8px;padding:8px}
 .mis h3{margin:8px 0 0}
 .ord{display:grid;gap:4px;margin:6px 0}
 .ord div{display:flex;justify-content:space-between;gap:10px;background:#0f1834;border-radius:6px;padding:7px 10px;font-size:13px}
@@ -224,7 +227,7 @@ const MIS=[
   orders:[{c:'Fire service',type:'hum',n:2,g:'C'},{c:'Forestry board',type:'forest',n:3,g:'B'}],
   tips:['FIRE ALERT: IMAGE IT,','THEN WATCH NEXT DL:','GET IT DOWN IN TIME']},
  {id:4,n:'Port watch',orb:3,B:true,world:{sea:[5,16],land:[5,16]},types:['ship','city','farm','forest'],mon:'watch',s:[0,7000,11000],
-  brief:'An intelligence desk wants change detection over ports. Image the ringed sites at grade B or better. Next orbit they come back as triangle sites with a reference angle: re-image them within 7° of it (INC turns yellow) and the change map lands. Real change detection needs the same viewing geometry too.',
+  brief:'An intelligence desk wants change detection over ports. Image the ringed sites at grade B or better. Next orbit they come back as triangle sites with a reference angle: re-image them within 7° of it and the change map lands. A yellow line from your satellite means you are getting close; when the angle matches, its cone turns green and says MATCH. Real change detection needs the same viewing geometry too.',
   orders:[{c:'Intel desk',type:'chg',n:3,g:'B'},{c:'Harbour master',type:'city',n:3,g:'B'}],
   tips:['IMAGE RINGED SITES','THEY RETURN NEXT','ORBIT: MATCH REF']},
  {id:5,n:'Dark vessels by night',orb:2,B:true,dark:true,world:{sea:[18,40],land:[3,8]},types:['ship','dark'],mon:'none',s:[0,9000,15000],
@@ -258,7 +261,7 @@ const TUT={
  3:[{t:['FIRES WILL BREAK OUT.','KEEP MEMORY FREE'],hl:'mem',dur:5},
     {t:['FIRE ALERT! IMAGE IT,','THEN GET IT DOWN BEFORE','THE DEADLINE: NEXT DL'],hl:'dl',dur:7,show:()=>g.evs.length>0}],
  4:[{t:['RINGED SITE AHEAD:','IMAGE IT AT B OR BETTER','TO RECORD ITS ANGLE'],dur:6,show:()=>near(t=>t.watch&&!t.imaged,170)},
-    {t:['TRIANGLE SITE: MATCH ITS','REF ANGLE. INC TURNS','YELLOW WHEN YOU ARE CLOSE'],hl:'inc',dur:7,show:()=>g.orbit>1&&near(t=>t.delta&&!t.imaged,170)}],
+    {t:['TRIANGLE SITE: SAME ANGLE','AS LAST TIME. WAIT TILL','ITS CONE TURNS GREEN'],hl:'inc',dur:8,show:()=>g.orbit>1&&near(t=>t.delta&&!t.imaged,170)}],
  5:[{t:['NIGHT: ONLY WHAT YOUR','BEAM LIGHTS SHOWS UP'],dur:5},
     {t:['OVER WATER: GAIN HIGH,','HOLD B TO FIND CONTACTS'],hl:'pwr',dur:7,show:()=>tileAt(footNow().fx)===0},
     {t:['? CONTACT! LET GO OF B,','IDENTIFY IT WITH A'],dur:5,show:()=>near(t=>t.cue>0&&!t.imaged,200)}],
@@ -337,7 +340,7 @@ const resM=q=>{const r=.5*Math.max(Math.round((q&&q.ax)||1),Math.round((q&&q.rg)
 
 /* ---------- saved progress ---------- */
 const DU={stations:0,ant:0,chirp:0,proc:0,link:0,batt:0,store:0,sats:0,isl:0};
-let P={stars:{},bank:0,u:{...DU},dmg:false,snd:true,best:0,gal:{}};
+let P={stars:{},bank:0,u:{...DU},dmg:false,snd:true,mus:true,best:0,gal:{}};
 try{const s=JSON.parse(localStorage.getItem('chirp_p')||'null');if(s)P={...P,...s,u:{...DU,...(s.u||{})},stars:{...(s.stars||{})},gal:{...(s.gal||{})}}}catch(e){}
 const save=()=>{try{localStorage.setItem('chirp_p',JSON.stringify(P))}catch(e){}};
 /* ---------- highscores: online via Supabase when config.js sets HS_URL and HS_KEY (the public anon key), else kept in this browser ---------- */
@@ -347,16 +350,17 @@ const hsH=x=>({apikey:HS_KEY,...(HS_KEY.startsWith('eyJ')?{Authorization:'Bearer
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okName=n=>/^[A-Z0-9]{3}$/.test(n);
 async function hsTop(mid){
- const local=(P.hs&&P.hs[mid])||[];
+ const lk=mid===8?'d'+dayKey():mid,local=(P.hs&&P.hs[lk])||[];
  if(!hsOn())return{list:local,online:false};
- try{const r=await fetch(`${HS_URL}/rest/v1/highscores?select=name,score&mission=eq.${mid}&order=score.desc,created_at.asc&limit=10`,{headers:hsH()});
+ try{const r=await fetch(`${HS_URL}/rest/v1/highscores?select=name,score&mission=eq.${mid}${mid===8?'&day=eq.'+dayKey():''}&order=score.desc,created_at.asc&limit=10`,{headers:hsH()});
   if(!r.ok)throw 0;const j=await r.json();return{list:j.filter(x=>okName(x.name)&&Number.isInteger(x.score)),online:true}}
  catch(e){return{list:local,online:false,err:true}}
 }
 async function hsAdd(mid,name,score,stars){
- P.hs=P.hs||{};P.hs[mid]=[...(P.hs[mid]||[]),{name,score}].sort((a,b)=>b.score-a.score).slice(0,10);P.ini=name;save();
+ const lk=mid===8?'d'+dayKey():mid;P.hs=P.hs||{};P.hs[lk]=[...(P.hs[lk]||[]),{name,score}].sort((a,b)=>b.score-a.score).slice(0,10);P.ini=name;
+ if(P.hs){for(const k in P.hs)if(k[0]==='d'&&k!=='d'+dayKey())delete P.hs[k]}save();
  if(!hsOn())return'local';
- try{const r=await fetch(`${HS_URL}/rest/v1/highscores`,{method:'POST',headers:hsH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify({mission:mid,name,score,stars})});return r.ok?'online':'failed'}
+ try{const r=await fetch(`${HS_URL}/rest/v1/highscores`,{method:'POST',headers:hsH({'Content-Type':'application/json',Prefer:'return=minimal'}),body:JSON.stringify(mid===8?{mission:mid,name,score,stars,day:dayKey()}:{mission:mid,name,score,stars})});return r.ok?'online':'failed'}
  catch(e){return'failed'}
 }
 const hsRows=(list,me)=>list.length?`<div class="hs">${list.map((x,i)=>`<div class="${me&&x.name===me.name&&x.score===me.score&&!me.done&&(me.done=1)?'me':''}"><i>${i+1}.</i><span>${esc(x.name)}</span><b>${esc(x.score)}</b></div>`).join('')}</div>`:'<p>No scores yet. Be the first.</p>';
@@ -379,9 +383,9 @@ async function hsOffer(mid,score,stars,eligible){
   box.innerHTML=`<h3><span>${res==='failed'?'SAVED ON THIS DEVICE ONLY':'YOU ARE ON THE BOARD'}</span><span>${t.online?'WORLD TOP 10':'TOP 10 ON THIS DEVICE'}</span></h3>${hsRows(t.list,{name:n,score})}${res==='failed'?'<p>The online list could not be reached. Your score is kept here.</p>':''}`;coin()})}
 }
 async function hsScreen(mid){
- g.state='menu';const tabs=[...MIS.map(m=>[m.id,String(m.id)]),[0,'OPS']];
- show(`<h2>HIGHSCORES</h2><div class="tabs">${tabs.map(([id,l])=>`<button class="btn alt${id===mid?' on':''}" data-a="hs" data-m="${id}">${id&&MIS.find(m=>m.id===id).boss?'BOSS':l}</button>`).join('')}</div>
-  <h3><span>${mid?esc(MIS.find(m=>m.id===mid).n.toUpperCase()):'OPERATIONS'}</span><span id="hstag"></span></h3><div id="hslist"><p>Loading…</p></div>
+ g.state='menu';const tabs=[[8,'TODAY'],...MIS.map(m=>[m.id,String(m.id)]),[0,'OPS']];
+ show(`<h2>HIGHSCORES</h2><div class="tabs">${tabs.map(([id,l])=>`<button class="btn alt${id===mid?' on':''}" data-a="hs" data-m="${id}">${id&&id!==8&&MIS.find(m=>m.id===id).boss?'BOSS':l}</button>`).join('')}</div>
+  <h3><span>${mid===8?'DAILY ORBIT #'+dayNum(dayKey())+' · '+dayLbl(dayKey()):mid?esc(MIS.find(m=>m.id===mid).n.toUpperCase()):'OPERATIONS'}</span><span id="hstag"></span></h3><div id="hslist"><p>Loading…</p></div>
   <div class="row"><button class="btn alt" data-a="menu">BACK</button></div>`);
  const {list,online}=await hsTop(mid),el=document.getElementById('hslist');if(!el)return;
  el.innerHTML=hsRows(list);document.getElementById('hstag').textContent=online?'WORLD TOP 10':'ON THIS DEVICE';
@@ -391,9 +395,55 @@ const totalStars=()=>MIS.reduce((a,m)=>a+(P.stars[m.id]||0),0);
 const rank=()=>{const s=totalStars();return s>=18?'Mission director':s>=12?'Senior operator':s>=5?'Operator':'Cadet'};
 const unlocked=m=>m.id===1||(P.stars[m.id-1]||0)>0||(P.stars[m.id]||0)>0;
 const freeOpen=()=>(P.stars[3]||0)>0;
+/* ---------- Daily Orbit: one seeded world per UTC day, Operations rules, one ranked run ---------- */
+const dailyCfg=()=>{const k=dayKey();return{...FREE,id:8,n:'Daily Orbit',daily:true,day:k,num:dayNum(k)}};
+const dailyOpen=()=>(P.stars[1]||0)>0;
+const dRec=()=>P.daily&&P.daily.day===dayKey()?P.daily:null;
+const hrsLeft=()=>{const n=new Date();return Math.max(1,Math.ceil((Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n)/36e5))};
+function dailySave(done){if(!g.cfg.daily||g.cfg.practice)return;P.daily={...P.daily,day:g.cfg.day,num:g.cfg.num,score:g.score,orbits:g.orbit-1+Math.round(g.t/OT*10)/10,grid:[...(g.oStr||[])],units:g.units,chg:g.chg,hum:g.hum,tempo:g.tempo,done:!!done,ended:g.strikes>=3};
+ if(done&&g.bestImg){try{P.daily.img=sarTile(g.bestImg.type,g.bestImg.q||{},g.bestImg.seed||1).toDataURL()}catch(e){}}save()}
+function dailyBtn(){const k=dayKey(),r=dRec(),op=dailyOpen();
+ return `<h3><span>TODAY · DAILY ORBIT #${dayNum(k)}</span><span>${dayLbl(k)}</span></h3><button class="mi daily" data-a="daily" ${op?'':'disabled'}><b>D</b><span>DAILY ORBIT<small>${!op?'Earn a star in mission 1 to unlock':r?`Ranked run: ${r.score} points${r.done?'':' (ended early)'}. Practice is open. New orbit in ${hrsLeft()}h`:'Same world for everyone today. One ranked run, faster every orbit'}</small></span><em>${!op?'LOCKED':r?'DONE':'PLAY'}</em></button>`}
+function dailyBrief(){const c=dailyCfg(),r=dRec();g.state='brief';
+ show(`<h2>DAILY ORBIT #${c.num} · ${dayLbl(c.day)}</h2>
+ <p>Everyone flies the same world today: the same coastlines, disasters, pop-up targets and customer orders. Operations rules apply: endless, and three strikes lose the contract. Every orbit runs 7% faster, up to X1.70, and the music speeds up with it.</p>
+ <p>${r?`You flew today's ranked run: <b>${r.score}</b> points. Practise as often as you like; practice runs are not ranked.`:'You get one ranked run per day, and leaving it ends it. After that, practice is open.'} A new orbit starts at midnight UTC.</p>
+ <div id="hsbox"></div>
+ <div class="row"><button class="btn" data-a="dgo">${r?'PRACTICE':'START RANKED RUN'}</button>${r&&r.done?'<button class="btn alt" data-a="dshare">SHARE RESULT</button>':''}<button class="btn alt" data-a="menu">BACK</button></div>`);
+ hsOffer(8,0,0,false);if(r&&r.done)prepCard(r)}
+function dailyGo(){const c=dailyCfg();if(dRec())c.practice=true;else{P.daily={day:c.day,num:c.num,score:0,orbits:0,grid:[],done:false};save()}launch(c)}
+/* share: emoji line for chat apps plus a pixel card image where the device can share files */
+function shareTxt(r){const sq=(r.grid.length?r.grid:[0]).map((n,i,a)=>i===a.length-1&&r.ended?'\u{1F7E5}':n>0?'\u{1F7E8}':'\u{1F7E9}').join('');
+ return `CHIRP COMMAND \u00B7 Daily Orbit #${r.num}\n${r.score.toLocaleString('en-US')} pts \u00B7 ${pl(r.orbits,'orbit')} \u00B7 tempo \u00D7${(r.tempo||1).toFixed(2)}\n${sq}\n${r.units} imaged \u00B7 ${pl(r.chg,'change map')} \u00B7 ${pl(r.hum,'disaster')} helped\n${GAME_URL()}`}
+let CARD=null;const pl=(n,w,ws)=>`${n} ${n===1?w:(ws||w+'s')}`;
+function prepCard(r){CARD=null;const c=document.createElement('canvas');c.width=320;c.height=180;const x=c.getContext('2d');
+ const fin=()=>{const big=document.createElement('canvas');big.width=960;big.height=540;const b=big.getContext('2d');b.imageSmoothingEnabled=false;b.drawImage(c,0,0,960,540);big.toBlob(bl=>{if(bl)CARD=new File([bl],`chirp-command-daily-${r.num}.png`,{type:'image/png'})},'image/png')};
+ x.fillStyle='#05060f';x.fillRect(0,0,320,180);for(let i=0;i<60;i++){x.fillStyle=i%5?'#3a4366':'#d8dcf0';x.fillRect((i*97)%320,(i*53)%120,1,1)}
+ x.fillStyle='#2f8a3a';x.beginPath();x.arc(160,860,720,0,Math.PI*2);x.fill();
+ x.textBaseline='top';x.font='16px "Press Start 2P"';x.fillStyle='#ffb066';x.fillText('CHIRP',12,12);x.fillStyle='#59d0ff';x.fillText('COMMAND',102,12);
+ x.font='8px "Press Start 2P"';x.fillStyle='#ffd34d';x.fillText(`DAILY ORBIT #${r.num} \u00B7 ${dayLbl(r.day)}`,12,36);
+ x.font='16px "Press Start 2P"';x.fillStyle='#fff';x.fillText(String(r.score),12,58);x.font='8px "Press Start 2P"';x.fillStyle='#9aa6c2';x.fillText('POINTS',12,80);
+ (r.grid.length?r.grid:[0]).slice(0,14).forEach((n,i,a)=>{x.fillStyle=i===a.length-1&&r.ended?'#ff4a3a':n>0?'#ffd34d':'#5be37a';x.fillRect(12+i*12,96,9,9)});
+ x.fillStyle='#d5dde6';x.fillText(`${pl(r.orbits,'ORBIT')}  TEMPO X${(r.tempo||1).toFixed(2)}`,12,114);x.fillText(`${r.units} IMAGED  ${pl(r.chg,'CHANGE')}`,12,128);x.fillText(`${pl(r.hum,'DISASTER')} HELPED`,12,142);
+ x.fillStyle='#3f4a6b';x.fillText('CAN YOU BEAT IT?',12,162);
+ if(r.img){const im=new Image();im.onload=()=>{x.fillStyle='#59d0ff';x.fillRect(178,56,134,94);x.imageSmoothingEnabled=false;x.drawImage(im,180,58,130,90);x.fillStyle='#9aa6c2';x.fillText('BEST IMAGE',180,156);fin()};im.onerror=fin;im.src=r.img}else fin()}
+async function dShare(btn){const r=dRec();if(!r||!r.done)return;const text=shareTxt(r);
+ try{if(CARD&&navigator.canShare&&navigator.canShare({files:[CARD]})){await navigator.share({text,files:[CARD]});return}if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(text);if(btn)btn.textContent='COPIED: PASTE IT ANYWHERE';return}catch(e){}
+ const url=CARD?URL.createObjectURL(CARD):'';
+ show(`<h2>SHARE YOUR ORBIT</h2><p>Copy this and paste it anywhere:</p><textarea class="sharebox" readonly>${esc(text)}</textarea>${url?`<p><img src="${url}" alt="Your Daily Orbit result card" style="width:100%;image-rendering:pixelated;border-radius:8px"></p><p style="color:#9aa6c2;font-size:13px">Long-press or right-click the card to save it.</p>`:''}<div class="row"><button class="btn alt" data-a="daily">BACK</button></div>`)}
 
 const mod=x=>((x%W)+W)%W, wd=d=>((d%W)+W*1.5)%W-W/2;
-const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+let RNG=Math.random;
+const rnd=(a,b)=>a+RNG()*(b-a), pick=a=>a[Math.floor(RNG()*a.length)];
+/* Daily Orbit: everyone gets the same world. Separate seeded streams per orbit for the world, events, pop-ups and orders,
+   so a player's own actions never shift what spawns next */
+const mb32=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hashS=str=>{let h=2166136261;for(let i=0;i<str.length;i++)h=Math.imul(h^str.charCodeAt(i),16777619);return h>>>0};
+function seeded(k,fn){if(!(g&&g.cfg&&g.cfg.daily))return fn();const st=g.rs||(g.rs={}),key=k+g.orbit;if(!st[key])st[key]=mb32(hashS('chirp|'+g.cfg.day+'|'+key));const prev=RNG;RNG=st[key];try{return fn()}finally{RNG=prev}}
+const DAY0=Date.UTC(2026,11,5),dayKey=()=>new Date().toISOString().slice(0,10),dayNum=k=>Math.round((Date.parse(k)-DAY0)/864e5)+1;
+const dayLbl=k=>{const d=new Date(k+'T12:00:00Z');return d.getUTCDate()+' '+['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getUTCMonth()]};
+const GAME_URL=()=>window.GAME_URL||(window.top===window&&/^https?:$/.test(location.protocol)?location.origin+location.pathname:'https://claude.ai/artifact/U5StgqTms7TsTGXk89AR1y');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
 const band=(v,lo,hi,f)=>v<lo?Math.max(0,1-(lo-v)/f):v>hi?Math.max(0,1-(v-hi)/f):1;
 const hs=i=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return (h^(h>>>16))>>>0};
@@ -427,13 +477,16 @@ function newMission(cfg,state='play'){
   targets:[],evs:[],waves:[],pops:[],mon:[],evq:[],banner:null,msg:'',msgT:0,tick:0,dlT:0,os:null,tiles:null,clouds:[]};
  if(g.ru)g.st=ST0.map(s=>({...s}));
  const n=cfg.free?1+UU().sats:1;for(let i=0;i<n;i++)g.sats.push({store:[],budget:0,off:i*W/n,wasIn:false,inSt:null,acc:rnd(2,6)});
+ if(cfg.daily)seeded('p',()=>{g.popT=rnd(5,9)});
  startOrbit();
 }
-function startOrbit(){
+function startOrbit(){seeded('w',startOrbit0)}
+function startOrbit0(){
  if(g.cfg.boss){g.st=[...ST0,...STP.slice(0,UU().stations)].filter(s=>!(g.orbit===2&&s.n==='TROLL')).map(s=>({...s}))}
  if(g.cfg.ops){const n=g.orbit;g.dif={pop:[Math.max(7,27-n*3),Math.max(11,37-n*3)],evN:Math.min(4,1+Math.floor((n-1)/2)),evDl:Math.max(35,60-(n-1)*4)};
   g.st=[...ST0,...STP.slice(0,UU().stations)].map(s=>({...s}));
-  if(n>=4&&g.st.length>1&&Math.random()<.5){const k=g.st.splice(Math.floor(Math.random()*g.st.length),1)[0];g.outage=k.n}else g.outage=null}
+  const r1=RNG(),r2=RNG();if(n>=4&&g.st.length>1&&r1<.5){const k=g.st.splice(Math.floor(r2*g.st.length),1)[0];g.outage=k.n}else g.outage=null}
+ g.tempo=g.cfg.ops?Math.min(1.7,Math.round((1+.07*(g.orbit-1))*100)/100):1;g.oS0=g.strikes;
  g.t=0;g.sats.forEach(s=>{s.budget=bmax();s.wasIn=false});g.os={img:0,dl:0,hum:0,chg:0,pts:0,wing:0};
  g.waves=[];g.charging=false;g.dw=null;g.strip=false;g.sw=[];g.rec=null;
  genWorld();
@@ -442,13 +495,13 @@ function startOrbit(){
  else if(!g.cfg.ev)g.evq=[];
  else if(g.orbit===1)g.evq=[34];
  else{const n=g.dif?g.dif.evN:Math.min(3,1+Math.floor(g.orbit/3));g.evq=Array.from({length:n},()=>rnd(8,88)).sort((a,b)=>a-b)}
- if(g.cfg.ops&&g.orbit>1)g.banner={l:[`ORBIT ${g.orbit}: HARDER`,g.outage?`${g.outage} STATION OFFLINE`:`DEADLINES ${g.dif.evDl} MIN`,`STRIKES ${g.strikes} OF 3`],c:'#2a3a6a',t:3.4};
+ if(g.cfg.ops&&g.orbit>1)g.banner={l:[`ORBIT ${g.orbit}: TEMPO X${g.tempo.toFixed(2)}`,g.outage?`${g.outage} STATION OFFLINE`:`DEADLINES ${g.dif.evDl} MIN`,`STRIKES ${g.strikes} OF 3`],c:'#2a3a6a',t:3.4};
 }
 /* Operations: rolling customer orders, each with its own deadline */
 const CUST={ship:['Coast Guard','Port authority','Navy'],city:['City council','Insurance desk','Planning office'],farm:['Agri ministry','Crop insurer'],forest:['Forestry board','Carbon registry']};
 function opsOrder(){
- const ty=pick(['ship','city','farm','forest']),n=2+(g.orbit>3?1:0)+(g.orbit>5&&Math.random()<.4?1:0),gr=g.orbit>=3&&Math.random()<.5?'A':'B';
- g.orders.push({c:pick(CUST[ty]),type:ty,n,g:gr,got:0,done:false,failed:false,dl:mt()+(130+Math.random()*30)*60});
+ const ty=pick(['ship','city','farm','forest']),r1=RNG(),r2=RNG(),n=2+(g.orbit>3?1:0)+(g.orbit>5&&r1<.4?1:0),gr=g.orbit>=3&&r2<.5?'A':'B';
+ g.orders.push({c:pick(CUST[ty]),type:ty,n,g:gr,got:0,done:false,failed:false,dl:mt()+(130+RNG()*30)*60});
  g.orders=g.orders.filter(o=>!(o.done||o.failed)).concat(g.orders.filter(o=>o.done||o.failed).slice(-3));
 }
 function strike(a,b){
@@ -466,22 +519,22 @@ function genWorld(){
  g.tiles=tl;
  g.clouds=Array.from({length:c.dark?55:30},()=>({x:rnd(0,W),w:Math.floor(rnd(14,48)),h:Math.floor(rnd(8,16))}));
  const keep=g.targets.filter(t=>t.ev&&!t.ev.failed&&!t.ev.done&&!t.imaged);
- keep.forEach(t=>setTiles(t.x,t.type==='storm'?0:1,24));
- g.targets=keep;
+ g.targets=[];
  const near=x=>g.st.some(s=>Math.abs(wd(x-s.x))<40)||keep.some(t=>Math.abs(wd(x-t.x))<50);
  const shipP=c.id===1?.8:.45,clP=c.mix?.9:.6;
  for(let x=70;x<W-50;){
-  const k=tileAt(x),a=Math.abs(latAt(x)),r=Math.random();
-  if(near(x)||k===2){x+=40;continue}
-  if(k===0){if(ok('dark')&&Math.random()<(c.id===5?.45:.12))addT('dark',x,{vx:rnd(-3,3)});else if(ok('ship')&&r<shipP)addT('ship',x);x+=rnd(c.id===1?55:70,c.id===1?105:140);continue}
+  const k=tileAt(x),a=Math.abs(latAt(x)),r=RNG();
+  if(k===2){x+=40;continue}
+  if(k===0){if(ok('dark')&&RNG()<(c.id===5?.45:.12))addT('dark',x,{vx:rnd(-3,3)});else if(ok('ship')&&r<shipP)addT('ship',x);x+=rnd(c.id===1?55:70,c.id===1?105:140);continue}
   let ty;
   if(c.mix){const mx=c.mix;ty=r<mx.farm?'farm':r<mx.farm+mx.forest?'forest':'city'}
   else if(a<12)ty=r<.65?'forest':'city';else if(a<30)ty=r<.45?'city':r<.7?'farm':null;else if(a<50)ty=r<.35?'city':r<.75?'farm':'forest';else ty=r<.6?'forest':r<.8?'city':'farm';
   if(ty&&ok(ty)){addT(ty,x);
-   if((ty==='farm'||ty==='forest')&&Math.random()<clP){let n=1+Math.floor(rnd(1,c.mix?4:3)),xx=x;while(n--){xx+=rnd(36,46);if(tileAt(xx)===1&&!near(xx))addT(ty,xx)}x=xx}
+   if((ty==='farm'||ty==='forest')&&RNG()<clP){let n=1+Math.floor(rnd(1,c.mix?4:3)),xx=x;while(n--){xx+=rnd(36,46);if(tileAt(xx)===1)addT(ty,xx)}x=xx}
   }
   x+=c.mix?rnd(60,100):rnd(75,135);
  }
+ g.targets=g.targets.filter(t=>!near(t.x)).concat(keep);keep.forEach(t=>setTiles(t.x,t.type==='storm'?0:1,24));
  if(c.mon!=='none'&&!(c.boss&&g.orbit<3)){
   g.mon.sort(()=>Math.random()-.5);
   g.mon.splice(0,c.mon==='watch'?99:3).forEach(m=>{g.targets=g.targets.filter(t=>t.ev||Math.abs(wd(t.x-m.x))>36);setTiles(m.x,m.type==='ship'?0:1,14);addT(m.type,m.x,{delta:true,ref:m.ref,vx:0})});
@@ -503,7 +556,7 @@ function bossWorld(){
 }
 function spawnEvent(){
  const type=g.cfg.evTypes?pick(g.cfg.evTypes):g.orbit===1?'fire':pick(['quake','fire','storm']),sx=satX(me());
- let x=null;for(let k=0;k<30&&x===null;k++){const c=mod(sx+rnd(560,1000));if(Math.abs(latAt(c))<60&&!g.st.some(s=>Math.abs(wd(c-s.x))<40))x=c}
+ const stl=g.cfg.daily?ST0:g.st,cs=Array.from({length:30},()=>mod(sx+rnd(560,1000)));let x=cs.find(c=>Math.abs(latAt(c))<60&&!stl.some(s=>Math.abs(wd(c-s.x))<40));if(x===undefined)x=null;
  if(x===null)x=mod(sx+760);
  g.targets=g.targets.filter(t=>t.ev||Math.abs(wd(t.x-x))>40);
  setTiles(x,type==='storm'?0:1,32);
@@ -512,6 +565,8 @@ function spawnEvent(){
 }
 
 /* ---------- imaging ---------- */
+/* incidence you would get pointing the beam at ground offset dx from the satellite's nadir (null if out of reach) */
+function incOf(dx){if(Math.abs(dx)>geo(50).x)return null;let lo=-50,hi=50;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(geo(m).x<dx)lo=m;else hi=m}return geo((lo+hi)/2).inc}
 function footNow(){const G=geo(g.aim);return{fx:mod(satX(me())+G.x),inc:G.inc,x:G.x}}
 function under(fx,list){return list.filter(t=>Math.abs(wd(t.x-fx))<t.w/2+FOOT/2).sort((a,b)=>Math.abs(wd(a.x-fx))-Math.abs(wd(b.x-fx)))}
 function startCharge(){
@@ -592,7 +647,7 @@ function updStrip(dt){
 }
 function spawnPop(){
  const type=pick(['convoy','launcher']),x=mod(satX(me())+rnd(60,112));
- if(tileAt(x)===2||g.st.some(s=>Math.abs(wd(x-s.x))<30)){g.popT=1;return}
+ if(tileAt(x)===2||(g.cfg.daily?ST0:g.st).some(s=>Math.abs(wd(x-s.x))<30)){g.popT=1;return}
  g.targets=g.targets.filter(t=>t.ev||t.imaged||Math.abs(wd(t.x-x))>22);
  setTiles(x,1,16);
  const L=T[type].life,t=addT(type,x,{life:L,life0:L,vx:type==='convoy'?pick([-12,12]):0,rev:3});
@@ -664,29 +719,29 @@ function pay(i,fresh,mul){
  return pts;
 }
 function say(m){g.msg=m;g.msgT=2.4}
-function reveal(type,q,seed,pts,label,isNew){g.reveals.push({cv:sarTile(type,q||{},seed||1),pts,label,isNew,res:resM(q),t:0});if(g.reveals.length>3)g.reveals.splice(0,g.reveals.length-3)}
+function reveal(type,q,seed,pts,label,isNew){if(g.cfg.ops&&(!g.bestImg||pts>g.bestImg.pts))g.bestImg={type,q,seed,pts};g.reveals.push({cv:sarTile(type,q||{},seed||1),pts,label,isNew,res:resM(q),t:0});if(g.reveals.length>3)g.reveals.splice(0,g.reveals.length-3)}
 function popS(t,c,dy0){g.pops.push({x:128,y:SY-12+dy0,t:0,txt:t,c,world:false})}
 
-function update(dt){
+function update(dt,rdt=dt){
  g.t+=dt;if(g.t>=OT){g.t=OT;stopStrip();endOrbit();return}
  if(!g.strip){const sp=g.dw?40:50;if(inp.left)g.aim-=sp*dt;if(inp.right)g.aim+=sp*dt;g.aim=clamp(g.aim,-50,50)}
  if(inp.up||inp.down){if(!g.cfg.B){if(!(g.msgT>0))say('GAIN IS FOR STRIP (MISSION 2)')}else{g.gain+=(inp.up?55:-55)*dt;g.gainShow=1.8}}
  if(g.strip)g.gain+=7*Math.sin(g.tick*1.1)*dt;
  g.gain=clamp(g.gain,0,100);g.gainShow=(g.gainShow||0)-dt;
  if(g.cfg.B&&!g.strip){const nd=surfAt(footNow().fx)[0];g.nd=nd;g.gq=band(g.gain,nd-11,nd+11,14)}
- const pp=g.dif?g.dif.pop:g.cfg.pop;if(pp){g.popT-=dt;if(g.popT<=0){g.popT=rnd(pp[0],pp[1]);spawnPop()}}
- if(g.cfg.ops){if(g.orders.filter(o=>!o.done&&!o.failed).length<2&&(g.ordT-=dt)<=0){opsOrder();g.ordT=8}
+ const pp=g.dif?g.dif.pop:g.cfg.pop;if(pp){g.popT-=dt;if(g.popT<=0)seeded('p',()=>{g.popT=rnd(pp[0],pp[1]);spawnPop()})}
+ if(g.cfg.ops){if(g.orders.filter(o=>!o.done&&!o.failed).length<2&&(g.ordT-=dt)<=0){seeded('o',opsOrder);g.ordT=8}
   g.orders.forEach(o=>{if(!o.done&&!o.failed&&o.dl&&mt()>o.dl){o.failed=true;strike('ORDER LOST',o.c.toUpperCase())}})}
  if(g.overT>0&&(g.overT-=dt)<=0){opsOver();return}
  /* A and B work as hold-and-release AND as tap-tap: a press shorter than TAPMS latches, the next press finishes */
- g.clk=(g.clk||0)+dt;const pn=g.clk*1000;
+ g.clk=(g.clk||0)+rdt;const pn=g.clk*1000;
  if(inp.a&&!pa){g.cA=false;if(g.charging)releaseSpot();else{startCharge();g.aT=pn}}
  if(!inp.a&&pa){if(g.cA)g.cA=false;else if(g.charging&&pn-g.aT>TAPMS)releaseSpot()}
  pa=inp.a;
  if(inp.b&&!pb){g.cB=false;if(g.strip)stopStrip();else{startStrip();g.bT=pn}}
  if(!inp.b&&pb){if(g.cB)g.cB=false;else if(g.strip&&pn-g.bT>TAPMS)stopStrip()}
  pb=inp.b;
- if(g.charging){g.cT+=dt;const u=g.cT/1.3;g.charge=100*(u%2<1?u%2:2-u%2)}
+ if(g.charging){g.cT+=rdt;const u=g.cT/1.3;g.charge=100*(u%2<1?u%2:2-u%2)}
  if(g.dw)updDwell(dt);
  if(g.strip)updStrip(dt);
  g.cool-=dt;
@@ -698,7 +753,7 @@ function update(dt){
   if(t.cue>0&&!t.imaged&&!busy){t.cue-=dt;if(t.cue<=0)g.pops.push({x:t.x,y:-26,t:0,txt:'CONTACT LOST',c:'#a7adb6',world:true})}
   if(t.life!=null&&!t.imaged&&!busy){t.life-=dt;if(t.life<=0){t.gone=true;g.pops.push({x:t.x,y:-26,t:0,txt:'GONE',c:'#a7adb6',world:true});if(g.cfg.ops){g.popMiss=(g.popMiss||0)+1;if(g.popMiss%2===0)strike('2ND POP-UP ESCAPED',T[t.type].n);else g.banner={l:['POP-UP ESCAPED','NEXT ESCAPE','IS A STRIKE'],c:'#6b4a1a',t:2.4}}}}});
  g.targets=g.targets.filter(t=>!t.gone);
- while(g.evq.length&&g.t>=g.evq[0]){g.evq.shift();spawnEvent()}
+ while(g.evq.length&&g.t>=g.evq[0]){g.evq.shift();seeded('e',spawnEvent)}
  const now=mt();
  g.evs.forEach(ev=>{if(!ev.done&&!ev.failed&&now>ev.dl){ev.failed=true;g.banner={l:['TOO LATE',`${T[ev.type].n} DATA`,'MISSED THE WINDOW'],c:'#6b2a2a',t:3};buzz();strike('DISASTER MISSED',T[ev.type].n);if(!ev.t.imaged&&g.dw?.tg!==ev.t)g.targets=g.targets.filter(t=>t!==ev.t)}});
  g.evs=g.evs.filter(ev=>!ev.done&&!ev.failed||now-ev.dl<600);
@@ -740,9 +795,10 @@ function draw(){
  const open=g.targets.filter(t=>!t.imaged&&vis(t));
  const hov=g.dw?g.dw.tg:under(f.fx,open)[0]||open.filter(t=>Math.abs(wd(t.x-f.fx))<60).sort((a,b)=>Math.abs(wd(a.x-f.fx))-Math.abs(wd(b.x-f.fx)))[0];
  const hd=hov&&T[hov.type],inA=hd&&f.inc>=hd.a[0]&&f.inc<=hd.a[1];
+ const dm=hov&&hov.delta?Math.abs(f.inc-hov.ref):null,dOK=dm!==null&&dm<=7,dCol=dm===null?null:dOK?'#5be37a':dm<=15?'#ffd34d':'#ff8a8a';
  const firing=g.dw||g.strip;
- if(g.charging||firing){const al=firing?.22+.1*Math.sin(g.tick*40):.1+g.charge/100*.3;X.fillStyle=g.strip?`rgba(89,208,255,${al})`:`rgba(255,140,40,${al})`;X.beginPath();X.moveTo(126,SY+5);X.lineTo(130,SY+5);X.lineTo(fsx+FOOT/2,gyAt(fsx+FOOT/2));X.lineTo(fsx-FOOT/2,gyAt(fsx-FOOT/2));X.closePath();X.fill()}
- else{X.fillStyle=inA?'#5be37a':'#7d8aa6';for(let k=1;k<16;k++){const u=k/16;X.fillRect(Math.round(128+(fsx-128)*u),Math.round(SY+6+(fsy-SY-6)*u),1,1)}}
+ if(g.charging||firing){const al=firing?.22+.1*Math.sin(g.tick*40):.1+g.charge/100*.3;X.fillStyle=g.strip?`rgba(89,208,255,${al})`:dOK?`rgba(91,227,122,${al+.06})`:`rgba(255,140,40,${al})`;X.beginPath();X.moveTo(126,SY+5);X.lineTo(130,SY+5);X.lineTo(fsx+FOOT/2,gyAt(fsx+FOOT/2));X.lineTo(fsx-FOOT/2,gyAt(fsx-FOOT/2));X.closePath();X.fill()}
+ else{X.fillStyle=dCol||(inA?'#5be37a':'#7d8aa6');for(let k=1;k<16;k++){const u=k/16;X.fillRect(Math.round(128+(fsx-128)*u),Math.round(SY+6+(fsy-SY-6)*u),1,1)}}
  // ground
  const wx0=Math.floor((cam-132)/4)*4;
  for(let wx=wx0;wx<cam+132;wx+=4){
@@ -758,7 +814,7 @@ function draw(){
  // radar-lit patch at night
  if(dark){X.fillStyle='rgba(120,255,200,.10)';for(let x=Math.round(fsx-52);x<fsx+52;x+=2)X.fillRect(x,Math.round(gyAt(x))-12,2,14)}
  g.sw.forEach(w=>{const a=Math.min(scr(w.a),scr(w.b)),b=Math.max(scr(w.a),scr(w.b))+FOOT/2,a0=a-FOOT/2;X.fillStyle=`rgba(89,208,255,${w.live?.45:.45*(1-w.t/2.5)})`;for(let x=Math.max(-4,Math.floor(a0));x<Math.min(260,b);x+=2)X.fillRect(x,Math.round(gyAt(x))+1,2,3)});
- const on=g.dw?g.dw.isOn:null;X.fillStyle=g.dw?(on?'#5be37a':'#ff5a4a'):g.strip?(g.gq>=.7?'#59d0ff':'#ff5a4a'):g.charging?'#ff8a1f':inA?'#5be37a':'#e6ecf5';
+ const on=g.dw?g.dw.isOn:null;X.fillStyle=g.dw?(on?'#5be37a':'#ff5a4a'):g.strip?(g.gq>=.7?'#59d0ff':'#ff5a4a'):g.charging?'#ff8a1f':dCol||(inA?'#5be37a':'#e6ecf5');
  const fl=Math.round(fsx-FOOT/2),fr=Math.round(fsx+FOOT/2),yl=Math.round(gyAt(fl)),yr=Math.round(gyAt(fr));
  X.fillRect(fl,yl-4,1,6);X.fillRect(fl,yl-4,3,1);X.fillRect(fr,yr-4,1,6);X.fillRect(fr-2,yr-4,3,1);
  // targets
@@ -783,7 +839,11 @@ function draw(){
   const x0=Math.round(sx);
   if(t.imaged)txt(t.grade,x0,top,gc(t.grade),'center');
   else if(t.ev){if(g.tick%.5<.3)txt('!',x0,top,'#ff5a4a','center')}
-  else if(t.delta){if(g.tick%.8<.55){X.fillStyle='#ffd34d';for(let r=0;r<6;r++){X.fillRect(x0-r,top+r,1,1);X.fillRect(x0+r,top+r,1,1)}X.fillRect(x0-5,top+5,11,1)}}
+  else if(t.delta){const ti=incOf(wd(t.x-cam)),m=ti==null?99:Math.abs(ti-t.ref),ok=m<=7,nr=m<=15,c=ok?'#5be37a':nr?'#ffd34d':'#c9a640';
+   if(nr){const gy=gyAt(sx);if(ok){X.fillStyle=`rgba(91,227,122,${.12+.05*Math.sin(g.tick*8)})`;X.beginPath();X.moveTo(126,SY+5);X.lineTo(130,SY+5);X.lineTo(sx+FOOT/2,gyAt(sx+FOOT/2));X.lineTo(sx-FOOT/2,gyAt(sx-FOOT/2));X.closePath();X.fill()}
+    X.fillStyle=c;for(let k=1;k<24;k+=ok?1:2){const u=k/24;X.fillRect(Math.round(128+(sx-128)*u),Math.round(SY+6+(gy-SY-6)*u),1,1)}}
+   if(ok||g.tick%.8<.55){X.fillStyle=c;for(let r=0;r<6;r++){X.fillRect(x0-r,top+r,1,1);X.fillRect(x0+r,top+r,1,1)}X.fillRect(x0-5,top+5,11,1)}
+   if(ok){if(g.tick%.5<.35)txt('MATCH',x0,top-10,'#5be37a','center')}else if(nr)txt('REF'+t.ref,x0,top-10,'#ffd34d','center')}
   else if(t.life!=null){X.fillStyle='#ff5a4a';X.fillRect(x0-7,top+3,Math.max(1,Math.round(14*t.life/t.life0)),2);if(g.tick%.3<.18)txt('!',x0,top-7,'#ff5a4a','center')}
   else if(T[t.type].hid){txt('?',x0,top-2,'#ffd34d','center');X.fillStyle='#ffd34d';X.fillRect(x0-7,top+8,Math.max(1,Math.round(14*t.cue/12)),1)}
   else if(t.watch){X.strokeStyle='#ffd34d';X.lineWidth=1;X.beginPath();X.arc(x0+.5,top+3.5,3.5,0,Math.PI*2);X.stroke()}
@@ -808,7 +868,7 @@ function draw(){
  X.fillStyle='rgba(5,6,15,.72)';X.fillRect(0,0,210,34);
  txt('SCORE '+String(g.score).padStart(6,'0'),4,3);if(g.combo>=2)txt('X'+comboMul(g.combo),112,3,g.tick%.5<.3?'#ff9a40':'#ffd34d');
  const mm=Math.floor(mt()/60);if(g.cfg.ops&&g.state!=='title'&&g.state!=='menu'&&g.state!=='brief')for(let i=0;i<3;i++){const x=150+i*11;X.fillStyle=i<g.strikes?'#ff4a3a':'#2a3350';X.fillRect(x,3,8,8);if(i<g.strikes){X.fillStyle='#fff';for(let k=1;k<7;k++){X.fillRect(x+k,3+k,1,1);X.fillRect(x+7-k,3+k,1,1)}}}
- txt(`ORBIT ${g.orbit}${g.cfg.ops?'':'/'+g.cfg.orb}  T+${String(Math.floor(mm/60)).padStart(2,'0')}:${String(mm%60).padStart(2,'0')}`,4,13,'#d5dde6');
+ txt(`ORBIT ${g.orbit}${g.cfg.ops?'':'/'+g.cfg.orb}${g.tempo>1?' X'+g.tempo.toFixed(2):''}  T+${String(Math.floor(mm/60)).padStart(2,'0')}:${String(mm%60).padStart(2,'0')}`,4,13,'#d5dde6');
  const evA=g.evs.filter(e=>!e.done&&!e.failed).sort((a,b)=>a.dl-b.dl)[0],oO=g.orders.filter(o=>!o.done&&!o.failed),oA=oO[Math.floor(g.tick/3)%Math.max(1,oO.length)];
  if(evA){const m=Math.max(0,Math.ceil((evA.dl-mt())/60));txt(`!${T[evA.type].s} ${m}M ${evA.t.imaged?'DOWNLINK':'IMAGE'}`,4,24,evA.t.imaged?'#ffd34d':(g.tick%.6<.35?'#ff5a4a':'#fff'))}
  else if(oA){const ml=oA.dl?Math.max(0,Math.ceil((oA.dl-mt())/60)):null;txt(`+ ${oLbl(oA)} ${oA.got}/${oA.n}${ml!==null?' '+ml+'M':''}`,4,24,ml!==null&&ml<20&&g.tick%.6<.35?'#ff8a8a':'#59d0ff')}
@@ -818,7 +878,7 @@ function draw(){
  // bottom HUD
  X.fillStyle='#0b0f1e';X.fillRect(0,PT,256,224-PT);X.fillStyle='#2a3350';X.fillRect(0,PT,256,1);
  if(g.strip||g.gainShow>0){const sf=surfAt(f.fx);txt(sf[1],3,176,g.gq>=.7?'#59d0ff':'#ff5a4a');txt('UP/DN GAIN',253,176,'#6d7896','right')}
- else if(hov){txt(hd.n+(hov.delta?' REF'+hov.ref:hov.watch?' WATCH':''),3,176,hov.ev?'#ff5a4a':hov.delta||hov.watch?'#ffd34d':'#fff');txt(`I${hd.a[0]}-${hd.a[1]} ${g.cfg.B?hd.m:'A'}`,253,176,'#9fe3db','right')}
+ else if(hov){txt(hd.n+(hov.delta?' REF'+hov.ref+(dOK?' MATCH':''):hov.watch?' WATCH':''),3,176,hov.ev?'#ff5a4a':hov.delta?dCol:hov.watch?'#ffd34d':'#fff');txt(`I${hd.a[0]}-${hd.a[1]} ${g.cfg.B?hd.m:'A'}`,253,176,'#9fe3db','right')}
  else txt(dark?'SWEEP AHEAD TO FIND':night?'NIGHT SIDE: SAR STILL SEES':'NO TARGET NEAR BEAM',3,176,'#6d7896');
  const u=used(poolOf(s)),capT=capOf();
  txt('RDR',2,186,'#d5dde6');bar(28,186,58,s.budget/bmax(),s.budget<20?'#ff5a4a':'#59d0ff');txt(String(Math.max(0,Math.floor(s.budget))),90,186,'#d5dde6');
@@ -829,7 +889,7 @@ function draw(){
   if(g.dw){const w=g.dw;X.fillStyle='#5be37a';X.fillRect(28,199,Math.round(100*w.on/w.D),7);X.fillStyle='#fff';X.fillRect(28+Math.round(100*w.t/w.D),198,1,9);txt(w.isOn?'TRACK':'LOST',128,199,w.isOn?'#5be37a':'#ff5a4a','right')}
   else{if(hd){X.fillStyle='#1f6b3a';const a0=clamp(hd.e[0]-ew(),0,100),a1=clamp(hd.e[1]+ew(),0,100);X.fillRect(28+a0,199,a1-a0,7)}
    if(g.charging){const inE=hd&&g.charge>=hd.e[0]-ew()&&g.charge<=hd.e[1]+ew();X.fillStyle=inE?'#5be37a':'#ff8a1f';X.fillRect(28,201,Math.round(g.charge),3);X.fillStyle='#fff';X.fillRect(28+Math.round(g.charge),198,1,9)}}}
- txt('INC',138,199,'#d5dde6');X.font='16px "Press Start 2P"';txt(String(Math.round(f.inc)),166,195,hov&&hov.delta?(Math.abs(f.inc-hov.ref)<=7?'#ffd34d':'#ff8a8a'):inA?'#5be37a':'#fff');X.font='8px "Press Start 2P"';
+ txt('INC',138,199,'#d5dde6');X.font='16px "Press Start 2P"';txt(String(Math.round(f.inc)),166,195,dCol?dCol:inA?'#5be37a':'#fff');X.font='8px "Press Start 2P"';
  g.ui={inA:!!inA,hov:hov&&hov.type};
  let st;
  if(g.charging&&!inp.a)st=['TAP A AGAIN TO FIRE','#ffb066'];
@@ -843,13 +903,16 @@ function draw(){
   txt(r.isNew?(g.tick%.4<.25?'NEW!':''):'DL',7+ox,y0+4,r.isNew?'#ffd34d':'#5be37a');txt(r.res+'M',96+ox,y0+4,'#9fe3db','right');
   X.fillStyle='#59d0ff';X.fillRect(18+ox,y0+14,66,46);X.imageSmoothingEnabled=false;X.drawImage(r.cv,19+ox,y0+15);
   txt(r.label,7+ox,y0+64,'#fff');txt('+'+r.pts,96+ox,y0+64,'#ffd34d','right')}
+ const side=g.reveals.length&&!g.sel;
  if(g.tut&&g.tutVis&&g.state==='play'&&!g.banner&&!g.sel){const q=g.tut[g.tutI],L=q.t,hh=10+L.length*10,blink=g.tick%.7<.45;
-  X.fillStyle='rgba(8,12,30,.9)';X.fillRect(14,72,228,hh);X.fillStyle='#ffd34d';X.fillRect(14,72,228,1);X.fillRect(14,72+hh-1,228,1);
-  L.forEach((l,i)=>txt(l,128,78+i*10,i?'#fff':'#ffd34d','center'));
+  if(side)sideBox(wrapT(L.join(' '),18).map((l,i)=>[l,i?'#fff':'#ffd34d']),'rgba(8,12,30,.92)','#ffd34d');
+  else{X.fillStyle='rgba(8,12,30,.9)';X.fillRect(14,72,228,hh);X.fillStyle='#ffd34d';X.fillRect(14,72,228,1);X.fillRect(14,72+hh-1,228,1);
+  L.forEach((l,i)=>txt(l,128,78+i*10,i?'#fff':'#ffd34d','center'))}
   const HL={inc:[134,192,58,20],pwr:[1,196,130,12],dl:[0,210,256,13],mem:[121,184,112,11],foot:[Math.round(fsx-FOOT/2-5),Math.round(fsy)-16,FOOT+10,22]}[q.hl];
   if(HL&&blink){X.strokeStyle='#ffd34d';X.lineWidth=1;X.strokeRect(HL[0]+.5,HL[1]+.5,HL[2],HL[3])}}
  if(g.sel)selPanel();
- if(g.banner){const b=g.banner,hh=10+b.l.length*10;X.fillStyle=b.c;X.fillRect(0,76,256,hh);X.fillStyle=g.tick%.4<.2?'#fff':'rgba(255,255,255,.4)';X.fillRect(0,76,256,1);X.fillRect(0,76+hh-1,256,1);b.l.forEach((l,i)=>txt(l,128,82+i*10,'#fff','center'))}
+ if(g.banner&&side)sideBox(g.banner.l.filter(Boolean).flatMap(l=>wrapT(l,18)).map(l=>[l,'#fff']),g.banner.c,null,true);
+ else if(g.banner){const b=g.banner,hh=10+b.l.length*10;X.fillStyle=b.c;X.fillRect(0,76,256,hh);X.fillStyle=g.tick%.4<.2?'#fff':'rgba(255,255,255,.4)';X.fillRect(0,76,256,1);X.fillRect(0,76+hh-1,256,1);b.l.forEach((l,i)=>txt(l,128,82+i*10,'#fff','center'))}
  if(g.state==='title')drawTitle();
  if(P.dmg)dmg();
 }
@@ -858,11 +921,21 @@ function drawTitle(){
  X.font='16px "Press Start 2P"';X.textAlign='left';
  [['CHIRP',24,'#ffb066'],['COMMAND',120,'#59d0ff']].forEach(([w,x,c])=>{X.fillStyle='#000';X.fillText(w,x+2,16);X.fillStyle=c;X.fillText(w,x,14)});
  X.font='8px "Press Start 2P"';txt('A RADAR SATELLITE GAME',128,36,'#d5dde6','center');
- if(g.tick%1<.65)txt('PRESS START',128,184,'#ffd34d','center');
- txt('TAP THE SCREEN OR PRESS A KEY',128,198,'#6d7896','center');
- txt('2026  PHILIPP + CLAUDE',128,212,'#3f4a6b','center');
+ const lk=sndLocked(),mOn=P.snd&&P.mus!==false;
+ if(g.tick%1<.65)txt(lk?'TAP FOR SOUND':'PRESS START',128,184,'#ffd34d','center');
+ txt(lk?'THEN TAP AGAIN TO START':'TAP THE SCREEN OR PRESS A KEY',128,198,'#6d7896','center');
+ txt('2026 PHILIPP+CLAUDE',4,212,'#3f4a6b');txt(mOn?'MUSIC ON':'MUSIC OFF',252,212,mOn?'#59d0ff':'#6d7896','right');
 }
 function title(){newMission(FREE,'title');g.strip=true;g.aim=26;g.t=33;hide()}
+const sndLocked=()=>!(ac&&ac.state==='running')&&P.snd&&P.mus!==false&&!g.titleOn;
+/* title: the first tap only switches the sound on (browsers block audio until then) so the theme plays here; the next one starts */
+function titleTap(px,py){
+ if(px!=null&&px>=172&&py>=204){au();togMus();if(P.mus)g.titleOn=true;return}
+ const locked=sndLocked();au();if(locked){g.titleOn=true;return}
+ menu()}
+const wrapT=(str,n)=>{const out=[];let l='';String(str).split(' ').forEach(w=>{if(l&&(l+' '+w).length>n){out.push(l);l=w}else l=l?l+' '+w:w});if(l)out.push(l);return out};
+/* side box, used while a downlinked image card is showing on the left */
+function sideBox(lines,bg,edge,blink){const x=102,y=64,w=152,hh=8+lines.length*10;X.fillStyle=bg;X.fillRect(x,y,w,hh);X.fillStyle=blink?(g.tick%.4<.2?'#fff':'rgba(255,255,255,.4)'):edge;X.fillRect(x,y,w,1);X.fillRect(x,y+hh-1,w,1);lines.forEach(([l,c],i)=>txt(l,x+w/2,y+5+i*10,c,'center'))}
 function selPanel(){
  X.fillStyle='rgba(8,12,30,.92)';X.fillRect(12,40,232,116);X.fillStyle='#59d0ff';X.fillRect(12,40,232,1);X.fillRect(12,155,232,1);
  txt(g.cfg.n.toUpperCase(),20,46,'#ffd34d');
@@ -893,19 +966,20 @@ function minimap(){
 function show(html){OV.innerHTML=html;OV.classList.add('on');OV.scrollTop=0}
 function hide(){OV.classList.remove('on')}
 const starStr=n=>`${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i>`;
-const toggles=()=>`<button class="btn alt" data-a="snd">SOUND ${P.snd?'ON':'OFF'}</button><button class="btn alt" data-a="dmg">GREEN SCREEN ${P.dmg?'ON':'OFF'}</button>`;
+const musTxt=()=>`MUSIC ${P.mus!==false?'ON':'OFF'}`,togMus=()=>{P.mus=P.mus===false;save();document.querySelectorAll('[data-a="mus"]').forEach(x=>x.textContent=musTxt())};
+const toggles=(nm)=>`<button class="btn alt" data-a="snd">SOUND ${P.snd?'ON':'OFF'}</button>${nm?'':`<button class="btn alt" data-a="mus">${musTxt()}</button>`}<button class="btn alt" data-a="dmg">GREEN SCREEN ${P.dmg?'ON':'OFF'}</button>`;
 function menu(){
  if(!g||g.state!=='menu')newMission(FREE,'menu');g.state='menu';
  const nxt=MIS.find(m=>unlocked(m)&&!(P.stars[m.id]>0));
- show(`<h2>CHIRP COMMAND</h2>
+ show(`<div class="hd"><h2>CHIRP COMMAND</h2><button class="btn alt sm" data-a="mus">${musTxt()}</button></div>
  <p>${rank()} · ${totalStars()} of ${MIS.length*3} stars · $${P.bank}</p>
- <div class="mis"><h3><span>ACT 1 · COMMISSIONING</span><span></span></h3>${MIS.map(m=>{const u=unlocked(m),s=P.stars[m.id]||0;
+ <div class="mis">${dailyBtn()}<h3><span>ACT 1 · COMMISSIONING</span><span></span></h3>${MIS.map(m=>{const u=unlocked(m),s=P.stars[m.id]||0;
   return `<button class="mi${m===nxt?' next':''}${m.boss?' boss':''}" data-a="brief" data-m="${m.id}" ${u?'':'disabled'}><b>${m.id}</b><span>${m.boss?'BOSS · ':''}${m.n.toUpperCase()}<small>${u?m.orders.map(o=>o.c).join(' · '):'Earn a star in mission '+(m.id-1)+' to unlock'}</small></span><em>${u?starStr(s):'LOCKED'}</em></button>`}).join('')}
- <button class="mi" data-a="free" ${freeOpen()?'':'disabled'}><b>∞</b><span>OPERATIONS<small>${freeOpen()?'Endless. Three strikes and the contract is lost; every orbit gets harder. Best: '+P.best:'Earn a star in mission 3 to unlock'}</small></span><em>${freeOpen()?'PLAY':'LOCKED'}</em></button>
+ <button class="mi" data-a="free" ${freeOpen()?'':'disabled'}><b>∞</b><span>OPERATIONS<small>${freeOpen()?'Endless. Three strikes and the contract is lost; every orbit gets harder and faster. Best: '+P.best:'Earn a star in mission 3 to unlock'}</small></span><em>${freeOpen()?'PLAY':'LOCKED'}</em></button>
  <h3><span>ACT 2 · OPERATIONS</span><span>COMING SOON</span></h3>
  ${SOON.map((n,i)=>`<button class="mi" disabled><b>${i+MIS.length+1}</b><span>${n.toUpperCase()}<small>Coming soon</small></span><em></em></button>`).join('')}
  </div>
- <div class="row"><button class="btn alt" data-a="hangar">HANGAR</button><button class="btn alt" data-a="hs" data-m="1">HIGHSCORES</button><button class="btn alt" data-a="gallery">GALLERY ${galCount()}/${GAL.length*2}</button><button class="btn alt" data-a="about">ABOUT</button>${toggles()}</div>`);
+ <div class="row"><button class="btn alt" data-a="hangar">HANGAR</button><button class="btn alt" data-a="hs" data-m="1">HIGHSCORES</button><button class="btn alt" data-a="gallery">GALLERY ${galCount()}/${GAL.length*2}</button><button class="btn alt" data-a="about">ABOUT</button>${toggles(1)}</div>`);
 }
 function brief(m){
  g.state='brief';g.pick=m;
@@ -919,6 +993,7 @@ function brief(m){
  <details><summary>Mission details</summary><p>${m.brief}</p></details>`);
 }
 function endOrbit(){
+ if(g.cfg.ops){(g.oStr=g.oStr||[]).push(g.strikes-(g.oS0||0));dailySave(false)}
  if(g.orbit>=g.cfg.orb){missionEnd();return}
  g.state='shop';inp.a=inp.b=false;pa=pb=false;g.charging=false;g.dw=null;g.sel=false;shop('orbit');
 }
@@ -968,16 +1043,16 @@ function missionEnd(){
 }
 function opsOver(){
  if(g.state==='over')return;inp.a=inp.b=false;pa=pb=false;g.sel=false;g.charging=false;stopStrip();
- g.state='over';const orbs=g.orbit-1+Math.round(g.t/OT*10)/10,hrs=Math.floor(orbs*1.5),nb=g.score>P.best;if(nb){P.best=g.score}P.bestOrb=Math.max(P.bestOrb||0,orbs);save();
- show(`<h2>${g.strikes>=3?'CONTRACT LOST':'RUN ENDED'}</h2><p>You kept the constellation earning for ${orbs} orbit${orbs===1?'':'s'}, about ${orbs*1.5<1?Math.round(orbs*90)+' minutes':(Math.round(orbs*15)/10)+' hours'} in orbit, with ${g.sats.length} satellite${g.sats.length>1?'s':''} and ${g.st.length} ground stations.</p>
+ g.state='over';const orbs=g.orbit-1+Math.round(g.t/OT*10)/10,hrs=Math.floor(orbs*1.5),dy=g.cfg.daily,rk=dy&&!g.cfg.practice,nb=!dy&&g.score>P.best;if(nb){P.best=g.score}if(!dy)P.bestOrb=Math.max(P.bestOrb||0,orbs);(g.oStr=g.oStr||[]).push(g.strikes-(g.oS0||0));if(rk)dailySave(true);save();
+ show(`<h2>${dy?`DAILY #${g.cfg.num}${g.cfg.practice?' PRACTICE':''}: `:''}${g.strikes>=3?'CONTRACT LOST':'RUN ENDED'}</h2><p>You kept the constellation earning for ${orbs} orbit${orbs===1?'':'s'}, about ${orbs*1.5<1?Math.round(orbs*90)+' minutes':(Math.round(orbs*15)/10)+' hours'} in orbit, with ${g.sats.length} satellite${g.sats.length>1?'s':''} and ${g.st.length} ground stations.</p>
  <div class="stats"><div>Final score<span>${g.score}</span></div><div>Orbits<span>${orbs}</span></div><div>Units imaged<span>${g.units}</span></div><div>Delivered<span>${g.dl}</span></div><div>Disasters helped<span>${g.hum}</span></div><div>Orders done<span>${g.ordDone||0}</span></div></div>
- <p style="color:#ffd34d">${nb?'New best score.':'Best: '+P.best}</p>
+ <p style="color:#ffd34d">${dy?(rk?'Ranked run saved. Share it and see who beats you today.':'Practice run, not ranked.'):nb?'New best score.':'Best: '+P.best}</p>
  <div id="hsbox"></div>
- <div class="row"><button class="btn" data-a="free">NEW RUN</button><button class="btn alt" data-a="menu">MISSIONS</button></div>`);
- buzz();hsOffer(0,g.score,0,true);
+ <div class="row">${dy?(rk?'<button class="btn" data-a="dshare">SHARE RESULT</button>':'')+`<button class="btn${rk?' alt':''}" data-a="dgo">PRACTICE${rk?'':' AGAIN'}</button>`:'<button class="btn" data-a="free">NEW RUN</button>'}<button class="btn alt" data-a="menu">MISSIONS</button></div>`);
+ buzz();if(dy){hsOffer(8,g.score,0,rk);if(rk)prepCard(dRec())}else hsOffer(0,g.score,0,true);
 }
 function pause(){g.state='pause';inp.a=inp.b=false;pa=pb=false;g.charging=false;stopStrip();
- show(`<h2>PAUSED</h2><p>${g.cfg.n}, orbit ${g.orbit}, ${Math.floor(g.t*MS/60)} of 90 minutes flown.</p>${ordersHTML()}<div class="row"><button class="btn" data-a="resume">RESUME</button>${g.cfg.ops?'<button class="btn alt" data-a="endnow">END RUN</button>':!g.cfg.free&&g.orders.every(o=>o.done)?'<button class="btn" data-a="endnow">END MISSION</button>':''}<button class="btn alt" data-a="gallery">GALLERY</button><button class="btn alt" data-a="menu">ABANDON</button>${toggles()}</div>`)}
+ show(`<h2>PAUSED</h2><p>${g.cfg.n}, orbit ${g.orbit}, ${Math.floor(g.t*MS/60)} of 90 minutes flown.</p>${ordersHTML()}<div class="row"><button class="btn" data-a="resume">RESUME</button>${g.cfg.ops?'<button class="btn alt" data-a="endnow">END RUN</button>':!g.cfg.free&&g.orders.every(o=>o.done)?'<button class="btn" data-a="endnow">END MISSION</button>':''}<button class="btn alt" data-a="gallery">GALLERY</button>${g.cfg.daily&&!g.cfg.practice?'':'<button class="btn alt" data-a="menu">ABANDON</button>'}${toggles()}</div>`)}
 function donePrompt(){
  if(g.state!=='play')return;g.state='pause';inp.a=inp.b=false;pa=pb=false;g.charging=false;stopStrip();
  const m=g.cfg,st=1+(g.score>=m.s[1])+(g.score>=m.s[2]);
@@ -1006,18 +1081,24 @@ OV.addEventListener('click',e=>{
  else if(a==='free')launch(FREE);
  else if(a==='menu'){g.state='menu';menu()}
  else if(a==='hangar')shop('menu');
+ else if(a==='daily')dailyBrief();
+ else if(a==='dgo')dailyGo();
+ else if(a==='dshare')dShare(b);
  else if(a==='gallery')gallery();
  else if(a==='hs')hsScreen(+b.dataset.m);
  else if(a==='about')show(`<h2>ABOUT</h2>
  <p>Chirp Command is a game about synthetic aperture radar: satellites that fire microwave chirps at Earth and turn the echoes into images, day or night, through cloud and smoke.</p>
  <p>The core ideas are real: incidence angle, spotlight versus stripmap, longer dwell for sharper images, backscatter (dark water, bright cities), change detection that needs the same geometry, tip and cue, and the downlink bottleneck. The numbers are simplified for gameplay: an orbit takes two minutes, there is no real power needle, and the angle windows are invented.</p>
  <p>Built in an afternoon by Philipp with Claude, November 2026. Found a bug, or something that bothers you as a radar person? Tell Philipp.</p>
+ <p>Daily Orbit: one shared world per day (it changes at midnight UTC), one ranked run each, and a result you can share.</p>
  <p>Highscores are public and show only the three letters you choose.</p>
+ <p>Music: the title and Operations theme is Ievan polkka, a traditional Finnish polka tune, arranged here as a chiptune and speeding up as Operations gets harder. The mission and Landfall themes are original. M turns music on or off.</p>
  <div class="row"><button class="btn alt" data-a="menu">BACK</button></div>`);
  else if(a==='galback'){if(g.galBack==='pause')pause();else menu()}
  else if(a==='next')nextOrbit();
  else if(a==='resume'){g.state='play';hide()}
  else if(a==='endnow'){if(g.cfg.ops)opsOver();else missionEnd()}
+ else if(a==='mus')togMus();
  else if(a==='snd'||a==='dmg'){if(a==='snd')P.snd=!P.snd;else P.dmg=!P.dmg;save();b.textContent=a==='snd'?`SOUND ${P.snd?'ON':'OFF'}`:`GREEN SCREEN ${P.dmg?'ON':'OFF'}`}
 });
 
@@ -1043,7 +1124,7 @@ function navMove(d){
 function navAct(){const el=document.activeElement;if(!el||!OV.contains(el)){navMove(1);return}
  if(el.tagName==='INPUT'){const f=el.closest('form');if(f)f.requestSubmit();return}el.click()}
 function navBack(){const b=OV.querySelector('[data-a=galback],[data-a=resume],[data-a=menu]');if(b)b.click()}
-function press(k,v){if(v&&g.state==='title'){menu();return}
+function press(k,v){if(v&&g.state==='title'){titleTap(null);return}
  if(v&&ovOn()&&g.state!=='play'){if(k==='up'||k==='left')return navMove(-1);if(k==='down'||k==='right')return navMove(1);if(k==='a')return navAct();if(k==='b')return navBack()}if(k in inp)inp[k]=v;else if(v)action(k)}
 /* touch: real touch events with preventDefault, so a long hold is never turned into a system long-press that cancels it */
 document.querySelectorAll('[data-k]').forEach(b=>{
@@ -1061,15 +1142,15 @@ document.querySelectorAll('[data-k]').forEach(b=>{
 let cp=false,lastY=null;
 const aimTo=e=>{if(g.state!=='play')return;const r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*256-128,y=(e.clientY-r.top)/r.height*224;
  if(g.strip){if(lastY!==null)g.gain=clamp(g.gain-(y-lastY)*1.0,0,100);lastY=y;return}lastY=y;g.aim=clamp(deg(Math.atan(x/(H+dy(x)))),-50,50)};
-C.addEventListener('touchstart',e=>{e.preventDefault();au();if(g.state==='title'){menu();return}lastY=null;aimTo(e.targetTouches[0]||e.changedTouches[0])},{passive:false});
+C.addEventListener('touchstart',e=>{e.preventDefault();if(g.state==='title'){const t0=e.changedTouches[0];const r=C.getBoundingClientRect();titleTap((t0.clientX-r.left)/r.width*256,(t0.clientY-r.top)/r.height*224);return}au();lastY=null;aimTo(e.targetTouches[0]||e.changedTouches[0])},{passive:false});
 C.addEventListener('touchmove',e=>{e.preventDefault();aimTo(e.targetTouches[0]||e.changedTouches[0])},{passive:false});
-C.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;au();if(g.state==='title'){menu();return}cp=true;lastY=null;try{C.setPointerCapture(e.pointerId)}catch(_){}aimTo(e)});
+C.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;if(g.state==='title'){const r=C.getBoundingClientRect();titleTap((e.clientX-r.left)/r.width*256,(e.clientY-r.top)/r.height*224);return}au();cp=true;lastY=null;try{C.setPointerCapture(e.pointerId)}catch(_){}aimTo(e)});
 C.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&cp)aimTo(e)});
 ['pointerup','pointercancel'].forEach(n=>C.addEventListener(n,()=>cp=false));
 C.addEventListener('contextmenu',e=>e.preventDefault());
 const KM={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'a',x:'a',X:'a',k:'a',K:'a',z:'b',Z:'b',j:'b',J:'b'};
 const KA={Tab:'select',Shift:'select',Enter:'start',Escape:'start'};
-addEventListener('keydown',e=>{au();if(g.state==='title'&&!e.repeat){menu();e.preventDefault();return}
+addEventListener('keydown',e=>{if(g.state!=='title')au();if((e.key==='m'||e.key==='M')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){au();togMus();if(g.state==='title'&&P.mus)g.titleOn=true;e.preventDefault();return}if(g.state==='title'&&!e.repeat){titleTap(null);e.preventDefault();return}
  if(ovOn()&&g.state!=='play'&&document.activeElement&&document.activeElement.tagName!=='INPUT'){
   const nv={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];
   if(nv){navMove(nv);e.preventDefault();return}
@@ -1089,15 +1170,112 @@ const coin=()=>{tone('square',988,988,.07,.035);tone('square',1319,1319,.14,.035
 const jingle=()=>[523,659,784,1047].forEach((f,i)=>tone('square',f,f,.12,.035,i*.1));
 const alarm=()=>{for(let k=0;k<4;k++)tone('square',k%2?660:880,k%2?660:880,.13,.04,k*.16)};
 
+/* ---------- music: SNES-style chiptune. Pulse lead, accordion pad, oom-pah bass, noise drums, SPC-style echo ---------- */
+const MUS=(()=>{
+ const hz=m=>440*Math.pow(2,(m-69)/12);
+ const SC=[2,4,5,7,9,10,0];/* D natural minor */
+ const dia=(m,k)=>{let x=m;for(let n=0;n<Math.abs(k);n++){do{x+=k<0?-1:1}while(!SC.includes(((x%12)+12)%12))}return x};
+ const CH={Dm:[50,45,[62,65,69]],C:[48,43,[60,64,67]],A7:[45,40,[61,64,67]],F:[41,48,[60,65,69]],Bb:[46,41,[62,65,70]],Gm:[43,50,[62,67,70]],A:[45,40,[61,64,69]]};
+ /* melody: [midi,16ths], 0 = rest */
+ const bar=(...n)=>n;
+ /* Ievan polkka: traditional Finnish polka tune (melody after the folk version "Finnish Polka"), arranged for this game. 2/4, 8 sixteenths per bar */
+ const PA=[bar([74,2],[74,2],[74,2],[76,2]),bar([77,2],[74,2],[74,2],[77,2]),bar([76,2],[72,2],[72,2],[76,2]),bar([77,1],[76,1],[74,1],[72,1],[74,2],[69,2]),
+  bar([74,2],[74,2],[74,2],[76,2]),bar([77,2],[74,2],[74,4]),bar([79,2],[81,1],[79,1],[77,2],[76,2]),bar([74,6],[0,2])];
+ const PB=[bar([81,2],[77,2],[77,2],[81,2]),bar([79,2],[76,2],[76,2],[77,2]),bar([79,2],[81,1],[79,1],[77,2],[76,2]),bar([74,2],[76,2],[77,2],[79,2]),
+  bar([81,2],[77,2],[77,2],[81,2]),bar([79,2],[76,2],[76,2],[77,2]),bar([79,2],[81,1],[79,1],[77,2],[76,2]),bar([74,6],[0,2])];
+ const CA=['Dm','Dm','C','Dm','Dm','Dm','A7','Dm'],CB=['F','C','A7','Dm','F','C','A7','Dm'];
+ /* sections: [melody bars, chords, harmony?] */
+ const polka={spb:8,beat:4,intro:2,secs:[[PA,CA,0],[PA,CA,1],[PB,CB,0],[PB,CB,1]],style:'polka'};
+ /* "Low Orbit": original, calm, 4/4 */
+ const MM=[bar([69,4],[74,4],[76,2],[77,6]),bar([74,8],[0,4],[72,2],[70,2]),bar([69,6],[72,2],[77,8]),bar([76,4],[79,4],[76,4],[72,4]),
+  bar([74,4],[77,4],[81,6],[79,2]),bar([77,8],[74,4],[70,4]),bar([79,4],[77,4],[74,4],[70,4]),bar([73,12],[0,4])];
+ const MC=['Dm','Bb','F','C','Dm','Bb','Gm','A'];
+ const orbit={spb:16,beat:4,intro:0,secs:[[MM.map(()=>[[0,16]]),MC,0],[MM,MC,0]],style:'orbit'};
+ /* "Landfall": original, driving, 4/4 */
+ const BM=[bar([74,2],[77,2],[81,2],[86,2],[84,4],[81,4]),bar([82,4],[81,4],[77,4],[74,4]),bar([82,2],[0,2],[82,2],[81,2],[79,4],[77,4]),bar([76,4],[73,4],[76,4],[81,4])];
+ const BC=['Dm','Dm','Bb','C','Dm','Dm','Bb','A'];
+ const REST=[[0,16]];
+ const boss={spb:16,beat:4,intro:0,secs:[[[REST,REST,REST,REST,...BM],BC,0]],style:'boss'};
+ const TR={polka,orbit,boss};
+ /* flatten a track into per-step events */
+ function build(t){const steps=[];let loopAt=0;
+  const push=(m,ch,harm,isIntro)=>{const base=steps.length;for(let s=0;s<t.spb;s++)steps.push({ch,mel:null,harm:null,bs:s,intro:isIntro});let p=0;for(const [n,l] of m){if(n)steps[base+p].mel=[n,l],harm&&(steps[base+p].harm=[dia(n,-2),l]);p+=l}};
+  for(let i=0;i<t.intro;i++)push(REST.map(x=>[0,t.spb]),'Dm',0,1);
+  loopAt=steps.length;
+  for(const [mb,ch,h] of t.secs)mb.forEach((m,i)=>push(m,ch[i],h,0));
+  return {steps,loopAt}}
+ for(const k in TR)Object.assign(TR[k],build(TR[k]));
+ let cx=null,bus=null,cur=null,pos=0,nextT=0,bpm=140,timer=null,lvl=-1;
+ function rig(ctx,dest){const W={};
+  const pw=d=>{const n=32,re=new Float32Array(n),im=new Float32Array(n);for(let k=1;k<n;k++){re[k]=2*Math.sin(k*Math.PI*d)/(k*Math.PI)*Math.pow(.93,k)}return ctx.createPeriodicWave(re,im)};
+  W.p12=pw(.125);W.p25=pw(.25);W.p50=pw(.5);
+  const nb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const inp=ctx.createGain(),master=ctx.createGain(),soft=ctx.createBiquadFilter(),dl=ctx.createDelay(1),fb=ctx.createGain(),wet=ctx.createGain(),lp=ctx.createBiquadFilter();
+  soft.type='lowpass';soft.frequency.value=7500;lp.type='lowpass';lp.frequency.value=2600;dl.delayTime.value=.192;fb.gain.value=.34;wet.gain.value=.26;master.gain.value=0;
+  inp.connect(master);inp.connect(dl);dl.connect(lp);lp.connect(fb);fb.connect(dl);lp.connect(wet);wet.connect(master);master.connect(soft);soft.connect(dest);
+  return {ctx,inp,master,W,nb}}
+ function voice(R,w,m,t,dur,vol,o={}){const c=R.ctx,os=c.createOscillator(),gn=c.createGain();
+  if(R.W[w])os.setPeriodicWave(R.W[w]);else os.type=w;os.frequency.setValueAtTime(hz(m),t);if(o.det)os.detune.value=o.det;
+  if(o.vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=5.5;lg.gain.setValueAtTime(0,t);lg.gain.linearRampToValueAtTime(hz(m)*.012,t+Math.min(.25,dur*.6));l.connect(lg);lg.connect(os.frequency);l.start(t);l.stop(t+dur+.1)}
+  let out=gn;if(o.lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=o.lp;gn.connect(f);out=f}
+  const a=o.a||.006,r=o.r||.06;gn.gain.setValueAtTime(0,t);gn.gain.linearRampToValueAtTime(vol,t+a);gn.gain.setValueAtTime(vol*(o.s==null?.8:o.s),t+Math.max(a,dur-r));gn.gain.linearRampToValueAtTime(0,t+dur);
+  os.connect(gn);out.connect(R.inp);os.start(t);os.stop(t+dur+.05)}
+ function hit(R,kind,t,v=1){const c=R.ctx;
+  if(kind==='k'){const o=c.createOscillator(),g2=c.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(42,t+.12);g2.gain.setValueAtTime(.16*v,t);g2.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g2);g2.connect(R.inp);o.start(t);o.stop(t+.18);return}
+  const s=c.createBufferSource(),f=c.createBiquadFilter(),g2=c.createGain();s.buffer=R.nb;
+  if(kind==='s'){f.type='bandpass';f.frequency.value=1900;f.Q.value=.8;g2.gain.setValueAtTime(.11*v,t);g2.gain.exponentialRampToValueAtTime(.001,t+.11)}
+  else{f.type='highpass';f.frequency.value=7000;g2.gain.setValueAtTime(.035*v,t);g2.gain.exponentialRampToValueAtTime(.001,t+.035)}
+  s.connect(f);f.connect(g2);g2.connect(R.inp);s.start(t,Math.random()*.5);s.stop(t+.15)}
+ function step(R,T,i,t,sd){const e=T.steps[i],cd=CH[e.ch],s=e.bs,st=T.style;
+  if(e.mel){const [n,l]=e.mel,d=l*sd*.92;
+   if(st==='polka')voice(R,'p25',n,t,d,.05,{vib:l>=4,r:.04});
+   else if(st==='orbit')voice(R,'p25',n,t,d,.04,{vib:l>=4,a:.02,r:.12});
+   else voice(R,'p50',n,t,d,.042,{vib:l>=4,r:.03})}
+  if(e.harm){const [n,l]=e.harm;voice(R,'p50',n-12,t,l*sd*.9,.02,{lp:2200})}
+  if(st==='polka'){
+   if(s===0)voice(R,'triangle',cd[0],t,sd*1.8,.16,{r:.05});
+   if(s===4)voice(R,'triangle',cd[1],t,sd*1.8,.16,{r:.05});
+   if(s===2||s===6){cd[2].forEach((m,k)=>voice(R,'sawtooth',m,t,sd*1.5,.017,{lp:1500,det:k?7:-7,r:.04}));hit(R,s===2?'h':'s',t,s===2?1:.7)}
+   if(s===0)hit(R,'k',t,.8)}
+  else if(st==='orbit'){
+   const tn=[cd[2][0],cd[2][1],cd[2][2],cd[2][0]+12],pat=[0,2,1,2,3,2,1,2];voice(R,'p12',tn[pat[s%8]]+12,t,sd*.9,.016,{lp:3500,r:.05});
+   if(s===0||s===8)voice(R,'triangle',cd[0],t,sd*6,.14,{a:.02,r:.2});if(s===14)voice(R,'triangle',cd[1],t,sd*2,.12);
+   if(s%4===2)hit(R,'h',t,.6);if(s===0)hit(R,'k',t,.5)}
+  else{
+   voice(R,'sawtooth',cd[0]-12+(s%2?12:0),t,sd*.85,.05,{lp:900,r:.03});
+   if([0,3,6,10,12].includes(s))[cd[2][0]+12,cd[2][2]+12].forEach(m=>voice(R,'p50',m,t,sd*1.2,.018,{lp:2800}));
+   if(s===0||s===6||s===8)hit(R,'k',t);if(s===4||s===12)hit(R,'s',t);if(s%2===0)hit(R,'h',t,.7)}}
+ function tick(){if(!cx||!cur)return;const T=TR[cur],sd=60/bpm/(T.beat);
+  if(nextT<cx.currentTime-.05)nextT=cx.currentTime+.03;
+  while(nextT<cx.currentTime+.14){step(bus,T,pos,nextT,sd);nextT+=sd;pos++;if(pos>=T.steps.length)pos=T.loopAt}}
+ return {
+  play(name,tempo,level){if(!ac)return;if(!cx){cx=ac;bus=rig(cx,cx.destination);timer=setInterval(tick,25)}
+   if(tempo)bpm=tempo;const want=level==null?1:level;
+   if(name!==cur){cur=name;pos=0;nextT=cx.currentTime+.08}
+   if(want!==lvl){lvl=want;bus.master.gain.setTargetAtTime(.34*want,cx.currentTime,.08)}},
+  get now(){return cur&&{track:cur,bpm,lvl,step:pos}},
+  stop(){if(bus){bus.master.gain.setTargetAtTime(0,cx.currentTime,.05);lvl=0}cur=null},
+  /* render a track offline (for previews and tests) */
+  async render(name,tempo,secs,rate=44100){const oc=new OfflineAudioContext(2,Math.ceil(secs*rate),rate),R=rig(oc,oc.destination);R.master.gain.value=.34;const T=TR[name],sd=60/tempo/T.beat;let p=0,t=.05;while(t<secs){step(R,T,p,t,sd);t+=sd;p++;if(p>=T.steps.length)p=T.loopAt}return oc.startRendering()}
+ }})();
+function musWant(){
+ if(!ac)return;if(!P.snd||P.mus===false){MUS.stop();return}
+ const s=g&&g.state,c=g&&g.cfg;let tr='polka',bpm=132,lv=1;
+ if(s==='play'||s==='pause'){if(c.ops){tr='polka';bpm=Math.min(212,Math.round(136*(g.tempo||1))+(g.strikes>=2?8:0))}else if(c.boss){tr='boss';bpm=150}else{tr='orbit';bpm=100}if(s==='pause')lv=.3}
+ MUS.play(tr,bpm,lv)}
+window.__mus=MUS;
+
 /* ---------- loop ---------- */
 let last=performance.now();
 function loop(now){
  const dt=Math.min(.05,(now-last)/1000);last=now;g.tick+=dt;
  const live=g.state==='play';
  if(live||g.state==='menu'||g.state==='brief'||g.state==='title'){stars.forEach(p=>{p.x-=dt*SPD*.04*p.s;if(p.x<0)p.x+=256})}
- if(live)update(dt);else if(g.state==='menu'||g.state==='brief'||g.state==='title')g.t=(g.t+dt)%OT;
- draw();requestAnimationFrame(loop);
+ if(live)update(dt*(g.tempo||1),dt);else if(g.state==='menu'||g.state==='brief'||g.state==='title')g.t=(g.t+dt)%OT;
+ musWant();draw();requestAnimationFrame(loop);
 }
+addEventListener('touchend',()=>au(),{passive:true});
+try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
 title();
 if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').catch(()=>{});
 requestAnimationFrame(loop);
