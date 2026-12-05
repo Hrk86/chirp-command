@@ -87,6 +87,7 @@ button.on,button:active{translate:0 3px;box-shadow:none}
 .card .btn{font-size:9px;padding:10px;align-self:flex-start}
 .slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.slot{background:#0b1430;border:1px dashed #2a3a6a;border-radius:8px;padding:8px 4px;text-align:center;color:#6d7896;min-height:58px;font:inherit}.slot b{display:block;font:10px/1.6 "Press Start 2P",monospace;color:#6d7896}.slot small{display:block;font-size:11px;line-height:1.2}.slot.on{border:1px solid #59d0ff;background:#0f2440;color:#cfe8f5;cursor:pointer}.slot.on b{color:#59d0ff}
 .card.eq{border-color:#59d0ff}.mk{font:9px "Press Start 2P",monospace;color:#59d0ff;background:#0b1f38;border-radius:4px;padding:2px 4px}.note{color:#9aa6c2;font-size:13px}
+.fm{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}.fmc{background:#130f2a;border:1px solid #4b3a8a;border-radius:8px;padding:10px}.fmc b{font:9px/1.6 "Press Start 2P",monospace;color:#c38cff}.fmc p{margin:6px 0;font-size:14px;line-height:1.45}.fmc a{color:#59d0ff;font-size:13px}.fmc.lock{border-style:dashed;border-color:#2a2650;background:transparent}.fmc.lock b{color:#4b4670}.fmc.lock p{color:#6d7896}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{background:#0f1834;border:1px solid #27325c;color:#cfd8ea;border-radius:16px;padding:6px 10px;font:13px system-ui,sans-serif;min-height:36px;cursor:pointer}.chip.on{border-color:#59d0ff;background:#0f2440;color:#fff}
 .pips{display:flex;gap:3px}.pips i{width:12px;height:6px;background:#27325c}.pips i.f{background:var(--sat)}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,118px),1fr));gap:6px}
@@ -252,6 +253,36 @@ const MIS=[
 ];
 const SOON=['Constellation','Debris field','Hurricane alley','The Jammer (boss)'];
 const SHORT={1:['Your first customer, the Coast Guard, needs ships imaged.','NEW · SPOT WITH A'],2:['Fields come in rows. Sweep them in one go with B.','NEW · STRIP WITH B + GAIN'],3:['Wildfires break out. Image them and get the data down before the deadline.','NEW · DEADLINES'],4:['Image the ringed sites, then match their angle next orbit to see what changed.','NEW · CHANGE DETECTION'],5:['Night and cloud. Some boats hide: find them with B, identify them with A.','NEW · TIP AND CUE'],6:['Targets pop up for seconds. Keep radar time in reserve.','NEW · POP-UPS'],7:['A typhoon is heading for a megacity. Three orbits, three phases.','BOSS · EVERYTHING YOU LEARNED']};
+/* ---------- field manual: SAR concept cards, unlocked by playing ---------- */
+const L_BLOG='https://www.iceye.com/blog/beginners-guide-to-synthetic-aperture-radar-sar-technology',
+ L_APER='https://sar.iceye.com/5.0/OverviewOfSAR/remarkableStory/',
+ L_MODES='https://sar.iceye.com/5.2.6/productguide/typesofsarcollection/',
+ L_SPEC='https://sar.iceye.com/6.0.1/productspecification/imagingmodes/',
+ L_NASA='https://www.earthdata.nasa.gov/learn/earth-observation-data-basics/sar',
+ L_READ='https://earthdata.nasa.gov/learn/earth-observation-data-basics/sar/image-interpretation',
+ L_ESA='https://earth.esa.int/web/guest/missions/3rd-party-missions/current-missions/iceye';
+const FM=[
+ {id:'what',s:'WHAT IS SAR',n:'What SAR is',h:'Launch any mission.',l:L_BLOG,t:'Synthetic aperture radar brings its own light. The satellite fires microwave pulses at Earth and records the echoes: how long each took (distance), how strong it was (brightness) and its phase. Microwaves pass through cloud and smoke, so SAR images by day and by night, in any weather.'},
+ {id:'incidence',s:'INCIDENCE ANGLE',n:'Incidence angle',h:'Capture your first image.',l:L_SPEC,t:'The angle at which the beam meets the ground, measured from straight down. It changes what you see: steep angles look into streets, shallow ones stretch shadows. Every task has a sweet spot. ICEYE\'s Spot images perform best between about 20° and 40°.'},
+ {id:'aperture',s:'SYNTH APERTURE',n:'The synthetic aperture',h:'Finish a spot dwell with A.',l:L_APER,t:'Sharp detail along the track needs a huge antenna: for 10 m resolution from space with 5 cm waves, one about 4 km long. Instead, the satellite records echoes at many points along its path, and a computer combines them into one giant virtual antenna. Hold a spot for 30 seconds and that antenna is over 225 km long. That is the "synthetic" in SAR.'},
+ {id:'chirp',s:'THE CHIRP',n:'The chirp',h:'Capture a grade A image.',l:L_SPEC,t:'Each radar pulse is a chirp: its frequency sweeps across a band in a few microseconds. The wider the sweep, the finer the detail across the track (in range). ICEYE uses 300 MHz of bandwidth for 0.5 m slant range resolution in Spot mode.'},
+ {id:'speckle',s:'SPECKLE + LOOKS',n:'Speckle and looks',h:'Get your first image down.',l:L_SPEC,t:'SAR images are grainy by nature. Each pixel holds many tiny reflectors whose echoes add up at random: that grain is speckle. Averaging several independent looks of the same place smooths it out, and ICEYE Spot images are built from four. In the game, the better you track, the more looks you get (the L on the image card).'},
+ {id:'modes',s:'SPOT STRIP SCAN',n:'Spot, strip and scan',h:'Start a sweep with B.',l:L_MODES,t:'Spot steers the beam to stay on one place: a small area at the finest detail. Strip keeps the beam fixed and sweeps a long swath: ICEYE\'s standard strip covers 30 by 50 km at 3 m. Scan hops the beam across several strips to cover a much wider area at coarser resolution.'},
+ {id:'backscatter',s:'BACKSCATTER',n:'Backscatter',h:'Image something with a sweep (B).',l:L_READ,t:'How much of the pulse comes back. Calm water reflects it away and looks black. Forest scatters it in all directions: an even grey. Walls and streets form corners that throw it straight back, so cities glow. A wind-roughened sea turns brighter.'},
+ {id:'downlink',s:'THE DOWNLINK',n:'The downlink',h:'Deliver an image at a ground station.',l:L_ESA,t:'Imaging is only half the job. Radar data is big, and it reaches anyone only when the satellite passes over a ground station. ICEYE satellites send their data down at 140 Mbit/s in X-band. Polar stations such as Svalbard see polar-orbiting satellites on almost every orbit.'},
+ {id:'change',s:'CHANGE DETECTION',n:'Change detection',h:'Make your first change map.',l:L_NASA,t:'Compare two images of the same place to see what changed: ships that arrived, buildings that collapsed, fields that flooded. It works best when both images are taken from the same geometry, so the satellite comes back on the same track.'},
+ {id:'tipcue',s:'TIP AND CUE',n:'Tip and cue',h:'Find a hidden contact.',l:L_BLOG,t:'A wide look finds something, a sharp look identifies it. Radar needs no cooperation from a ship: vessels that switch off their AIS transponder to disappear from tracking still reflect the pulse.'},
+ {id:'moving',s:'MOVING TARGETS',n:'Moving targets',h:'Image a pop-up target.',l:L_NASA,t:'A SAR image is built up over seconds. Anything that moves in that time gets smeared, or shifted along the track: a moving train can show up next to its rails.'},
+ {id:'side',s:'LOOKING SIDEWAYS',n:'SAR looks sideways',h:'Complete a mission.',l:L_NASA,t:'Real SAR never looks straight down: echoes from the left and the right of the track would arrive at the same moment and could not be told apart. It looks to one side, and ICEYE satellites can look left or right. The game points your beam ahead of the satellite to keep it playable.'},
+ {id:'xband',s:'WHY X-BAND',n:'Why X-band',h:'Image a forest.',l:L_NASA,t:'ICEYE uses X-band radar, with waves about 3 cm long. Short waves give fine detail but bounce off the top of a forest canopy. Longer L-band waves, about 23 cm, reach further into vegetation and soil.'},
+ {id:'small',s:'SMALL SATELLITES',n:'Small satellites',h:'Fly Operations or a Daily Orbit.',l:L_BLOG,t:'ICEYE\'s breakthrough was shrinking SAR satellites to under 100 kg. Small satellites are cheaper to build and launch, so many can fly at once, and a constellation can look at the same place again and again through the day.'}];
+const fmCount=()=>FM.filter(c=>P.fm&&P.fm[c.id]).length;
+function fmUnlock(id){if(!g||!['play','pause','shop'].includes(g.state)||(P.fm&&P.fm[id]))return;P.fm=P.fm||{};P.fm[id]=1;save();(g.fmNew=g.fmNew||[]).push(id);g.fmToast={id,t:4.5};tone('triangle',660,1320,.18,.03)}
+function manual(){g.fmPrev=OV.innerHTML;g.fmPrevS=g.state;const y=OV.scrollTop;
+ show(`<h2>FIELD MANUAL · ${fmCount()}/${FM.length}</h2><p class="note">How radar satellites really work. Cards unlock as you play.</p>
+ <div class="fm">${FM.map(c=>P.fm&&P.fm[c.id]?`<div class="fmc"><b>${c.s}</b><p>${c.t}</p><a href="${c.l}" target="_blank" rel="noopener">Read more</a></div>`:`<div class="fmc lock"><b>? ? ?</b><p>Locked. ${c.h}</p></div>`).join('')}</div>
+ <div class="row stick"><button class="btn alt" data-a="fmback">BACK</button></div>`);g.fmY=y}
+const fmBtn=()=>`<button class="btn alt" data-a="manual">MANUAL ${fmCount()}/${FM.length}</button>`;
 /* the plan: three steps per mission, shown in the briefing and on screen when the mission starts */
 const PLAN={1:['1 AIM TILL INC IS GREEN','2 HOLD A, LET GO IN GREEN','3 KEEP BEAM ON THE SHIP'],
  2:['1 SET ANGLE, THEN HOLD B','2 UP/DOWN: GAIN IN GREEN','3 FOREST GRADE A: USE A'],
@@ -324,7 +355,8 @@ const FACT={
 const GAL=[['ship',1],['farm',2],['forest',2],['city',2],['fire',3],['dark',5],['convoy',6],['launcher',6],['storm',7],['sos',7],['quake',0]];
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function sarTile(type,q,seed){
- const Wt=64,Ht=44,R=rng(seed*977+13),a=new Float32Array(Wt*Ht),sp=(b,m)=>Math.min(1,Math.max(0,b*Math.sqrt(-Math.log(1-R()*.999))*m));
+ const Wt=64,Ht=44,R=rng(seed*977+13),a=new Float32Array(Wt*Ht),LK=Math.max(1,Math.min(4,Math.round((q&&q.lk)||1))),
+  sp=(b,m)=>{let z=0;for(let k=0;k<LK;k++)z+=Math.sqrt(-Math.log(1-R()*.999));return Math.min(1,Math.max(0,b*(z/LK)*m))};/* speckle: each look is random, averaging looks smooths it */
  for(let y=0;y<Ht;y++)for(let x=0;x<Wt;x++){let v;
   if(type==='ship'||type==='dark'||type==='sos'){
    v=sp(.12,1.2);const d=Math.abs((y-22)+(x-32)*.25),L=type==='sos'?5:18;
@@ -507,6 +539,7 @@ function newMission(cfg,state='play'){
  const n=cfg.free?1+UU().sats:1;for(let i=0;i<n;i++)g.sats.push({store:[],budget:0,off:homeOff(cfg)+i*W/n,wasIn:false,inSt:null,acc:rnd(2,6)});
  if(cfg.daily)seeded('p',()=>{g.popT=rnd(5,9)});
  startOrbit();
+ if(state==='play'){g.fmNew=[];fmUnlock('what');if(cfg.free)fmUnlock('small')}
  if(state==='play'&&PLAN[cfg.id]&&!cfg.free&&!g.banner)g.banner={l:PLAN[cfg.id],c:'#1d3a6a',t:5};
 }
 function startOrbit(){seeded('w',startOrbit0)}
@@ -623,14 +656,15 @@ function updDwell(dt){
  let gr=q>=.8-.05*UU().chirp?'A':q>=.55?'B':q>=.3?'C':null,res;
  if(gr)gr=capG(gr,d.cap.spot);
  g.combo=gr==='A'?g.combo+1:0;
- const iq={ax:1+(1-fr)*8,rg:[2,1,1][UU().chirp],noise:Math.min(.4,(1-w.pq)*.3+(1-aq)*.15),sm:w.tg.vx?Math.round((1-fr)*6+Math.abs(w.tg.vx)/6):0};
+ const iq={lk:1+Math.round(3*fr),ax:1+(1-fr)*8,rg:[2,1,1][UU().chirp],noise:Math.min(.4,(1-w.pq)*.3+(1-aq)*.15),sm:w.tg.vx?Math.round((1-fr)*6+Math.abs(w.tg.vx)/6):0};
  if(!gr)res={t:fr<.5?'LOST TRACK':w.pq<aq?(w.e<d.e[0]?'UNDERPOWERED':'SATURATED'):(inc<aw(d)[0]?'TOO STEEP':'TOO SHALLOW'),c:'#ff5a4a',ok:0};
  else{const r=capture(me(),w.tg,gr,inc,iq);res=r?{t:resTxt(gr,r),c:gc(gr),ok:1}:{t:'MEMORY FULL',c:'#ff5a4a',ok:0}}
  if(g.combo>=2&&res.ok)popS('COMBO X'+comboMul(g.combo),'#ff9a40',-20);
+ if(res.ok){fmUnlock('aperture');if(gr==='A')fmUnlock('chirp')}
  echo(res.ok);g.pops.push({x:w.tg.x,y:-26,t:0,txt:res.t,c:res.c,world:true});g.dw=null;
  if(res.t!=='MEMORY FULL')say(`PWR ${Math.round(w.pq*100)} ANG ${Math.round(aq*100)} TRACK ${Math.min(100,Math.round(fr*100))}`);
 }
-function startStrip(){
+function startStrip(){fmUnlock('modes');
  if(!g.cfg.B){say('STRIP (B) UNLOCKS IN MISSION 2');buzz();return}
  if(g.dw||g.charging)return;
  if(me().budget<2){say('NO RADAR TIME LEFT');buzz();return}
@@ -663,7 +697,7 @@ function updStrip(dt){
   const d=T[t.type];
   if(d.pop)continue;
   if(d.hid){
-   if(t.cue<=0&&gq>=.7){t.cue=12;t.rev=3;g.rec.items.push({type:'det',grade:'B',ev:null,delta:false});g.units++;g.os.img++;
+   if(t.cue<=0&&gq>=.7){fmUnlock('tipcue');t.cue=12;t.rev=3;g.rec.items.push({type:'det',grade:'B',ev:null,delta:false});g.units++;g.os.img++;
     g.pops.push({x:t.x,y:-26,t:0,txt:'? CONTACT',c:'#ffd34d',world:true});tone('square',1500,900,.12,.04)}
    continue}
   t.rev=3;
@@ -693,11 +727,13 @@ function capture(s,t,gr,inc,iq){
  return logCap(t,gr,inc,ccd);
 }
 function stripCap(t,gr,inc){
+ fmUnlock('backscatter');
  const ccd=t.delta&&Math.abs(inc-t.ref)<=7;
- g.rec.items.push({type:t.type,grade:gr,ev:t.ev,delta:ccd,q:{ax:5,rg:[5,4,3][UU().chirp],noise:(1-g.gq)*.2,sm:t.vx?2:0}});if(t.ev)g.rec.ev=t.ev;
+ g.rec.items.push({type:t.type,grade:gr,ev:t.ev,delta:ccd,q:{lk:1,ax:5,rg:[5,4,3][UU().chirp],noise:(1-g.gq)*.2,sm:t.vx?2:0}});if(t.ev)g.rec.ev=t.ev;
  return logCap(t,gr,inc,ccd);
 }
 function logCap(t,gr,inc,ccd){
+ fmUnlock('incidence');if(ccd)fmUnlock('change');if(t.type==='forest')fmUnlock('xband');if(T[t.type].pop)fmUnlock('moving');
  t.imaged=true;t.grade=gr;g.units++;g.os.img++;
  const m=g.cfg.mon;
  if(gr!=='C'&&!t.ev&&((m==='random'&&Math.random()<.45)||t.watch))g.mon.push({type:t.type,x:t.x,ref:Math.round(inc)});
@@ -721,6 +757,7 @@ function drain(list,amt){
  return true;
 }
 function deliver(i){
+ fmUnlock('downlink');
  i.o.store=i.o.store.filter(x=>x!==i);
  const fresh=!i.stale;let tot=0;
  if(i.items){let nw=null;i.items.forEach(it=>{tot+=pay(it,fresh,.5);if(it.isNew)nw=it});
@@ -750,7 +787,7 @@ function pay(i,fresh,mul){
  return pts;
 }
 function say(m){g.msg=m;g.msgT=2.4}
-function reveal(type,q,seed,pts,label,isNew){if(g.cfg.ops&&(!g.bestImg||pts>g.bestImg.pts))g.bestImg={type,q,seed,pts};g.reveals.push({cv:sarTile(type,q||{},seed||1),pts,label,isNew,res:resM(q),t:0});if(g.reveals.length>3)g.reveals.splice(0,g.reveals.length-3)}
+function reveal(type,q,seed,pts,label,isNew){if(g.cfg.ops&&(!g.bestImg||pts>g.bestImg.pts))g.bestImg={type,q,seed,pts};g.reveals.push({cv:sarTile(type,q||{},seed||1),pts,label,isNew,res:resM(q),lk:(q&&q.lk)||1,t:0});fmUnlock('speckle');if(g.reveals.length>3)g.reveals.splice(0,g.reveals.length-3)}
 function popS(t,c,dy0){g.pops.push({x:128,y:SY-12+dy0,t:0,txt:t,c,world:false})}
 
 function update(dt,rdt=dt){
@@ -781,7 +818,7 @@ function update(dt,rdt=dt){
   if(g.cfg.dark){if(Math.abs(wd(t.x-fx))<52)t.rev=2.5;else if(t.rev>0)t.rev-=dt}
   if(t.skT>0)t.skT-=dt;
   const busy=g.dw&&g.dw.tg===t;
-  if(has('ai')&&T[t.type].hid&&!t.imaged&&!(t.cue>0)){const dx=wd(t.x-satX(me()));if(dx>40&&dx<230){t.cue=12;t.rev=3;g.pops.push({x:t.x,y:-26,t:0,txt:'AI: ? CONTACT',c:'#c38cff',world:true});tone('square',1500,900,.12,.03)}}
+  if(has('ai')&&T[t.type].hid&&!t.imaged&&!(t.cue>0)){const dx=wd(t.x-satX(me()));if(dx>40&&dx<230){t.cue=12;t.rev=3;g.pops.push({x:t.x,y:-26,t:0,txt:'AI: ? CONTACT',c:'#c38cff',world:true});fmUnlock('tipcue');tone('square',1500,900,.12,.03)}}
   if(has('ai')&&t.cue>0&&!t.imaged)t.rev=Math.max(t.rev,1);
   if(t.cue>0&&!t.imaged&&!busy){t.cue-=dt;if(t.cue<=0)g.pops.push({x:t.x,y:-26,t:0,txt:'CONTACT LOST',c:'#a7adb6',world:true})}
   if(t.life!=null&&!t.imaged&&!busy){t.life-=dt;if(t.life<=0){t.gone=true;g.pops.push({x:t.x,y:-26,t:0,txt:'GONE',c:'#a7adb6',world:true});if(g.cfg.ops){g.popMiss=(g.popMiss||0)+1;if(g.popMiss%2===0)strike('2ND POP-UP ESCAPED',T[t.type].n);else g.banner={l:['POP-UP ESCAPED','NEXT ESCAPE','IS A STRIKE'],c:'#6b4a1a',t:2.4}}}}});
@@ -802,6 +839,7 @@ function update(dt,rdt=dt){
   else{g.tutVis=true;g.tutT+=dt;
    if((q.done&&q.done())||(q.dur&&g.tutT>q.dur)){g.tutI++;g.tutT=0;g.tutVis=false;tone('square',990,1320,.06,.025)}
    else if(q.reset&&q.reset()){g.tutI=0;g.tutT=0}}}
+ if(g.fmToast&&(g.fmToast.t-=dt)<=0)g.fmToast=null;
  if(g.reveals.length){const r=g.reveals[0];r.t+=dt;if(r.t>(g.reveals.length>1?1.6:2.6))g.reveals.shift()}
  g.waves.forEach(w=>{w.t+=dt;if(w.t>=.3&&!w.landed){w.landed=true;echo(0)}if(w.t>=.58&&!w.shown){w.shown=true;g.pops.push({x:w.fx,y:-26,t:0,txt:w.res.t,c:w.res.c,world:true})}});
  g.waves=g.waves.filter(w=>w.t<.8);
@@ -893,6 +931,9 @@ function draw(){
   if(w.t>=.3&&w.t<.42){X.fillStyle='rgba(255,255,255,.5)';X.fillRect(Math.round(ex-FOOT/2),Math.round(ey)-14,FOOT,24)}
  });
  if(s.inSt){const dx=scr(s.inSt.x),dyy=gyAt(dx)-12;X.fillStyle='#59d0ff';for(let j=0;j<8;j++){const u=(g.tick*1.4+j/8)%1;X.fillRect(Math.round(128+(dx-128)*u),Math.round(SY+6+(dyy-SY-6)*u),2,2)}}
+ if(g.dw){const w=g.dw,len=Math.min(110,Math.round(w.t*W/OT)),tx=scr(w.tg.x),ty=gyAt(tx)-6;/* positions where echoes were recorded: together they act as one long antenna */
+  X.fillStyle='rgba(89,208,255,.18)';for(let k=8;k<=len;k+=8){const x0=128-k;for(let u=0;u<1;u+=.06)X.fillRect(Math.round(x0+(tx-x0)*u),Math.round(SY+5+(ty-SY-5)*u),1,1)}
+  X.fillStyle='#59d0ff';for(let k=0;k<=len;k+=2)X.fillRect(128-k,SY+8,1,1);for(let k=0;k<=len;k+=8)X.fillRect(128-k,SY+6,1,5)}
  X.drawImage(S.sat,110,SY-7,36,12);satMods();
  if(g.tick%1<.5){X.fillStyle='#ff5a4a';X.fillRect(127,SY-8,2,2)}
  if(firing||g.charging){X.fillStyle=g.strip?'#9fe3ff':'rgba(255,154,64,.9)';X.fillRect(126,SY+2,5,1)}
@@ -927,13 +968,15 @@ function draw(){
  let st;
  if(g.charging&&!inp.a)st=['TAP A AGAIN TO FIRE','#ffb066'];
  else if(g.strip&&!inp.b)st=['SWEEPING: TAP B TO STOP','#59d0ff'];
+ else if(g.dw&&g.msgT<=0)st=[`SYNTHETIC ANTENNA ${Math.round(Math.min(1,g.dw.t/g.dw.D)*112)} KM`,'#59d0ff'];
+ else if(g.fmToast){const c=FM.find(x=>x.id===g.fmToast.id);st=['NEW MANUAL CARD: '+(c?c.s:''),g.tick%.5<.3?'#c38cff':'#e3cfff']}
  else if(g.msgT>0)st=[g.msg,'#ffd34d'];
  else if(s.inSt)st=[`DOWNLINK ${s.inSt.n} ${rate()} GB/S`,'#59d0ff'];
  else{const nx=g.st.map(x=>({x,d:mod(x.x-cam)})).sort((a,b)=>a.d-b.d)[0];st=[`NEXT DL ${nx.x.n} ${Math.ceil(nx.d/SPD*MS/60)}M${g.sats.length>1?'  FLEET '+g.sats.length:''}`,'#8f9bb8']}
  txt(st[0].slice(0,32),2,213,st[1]);
  if(g.reveals.length&&!g.sel){const r=g.reveals[0],ox=r.t<.15?Math.round(-100*(1-r.t/.15)):0,y0=g.cfg.boss?50:38;
   X.fillStyle='rgba(8,12,30,.94)';X.fillRect(3+ox,y0,96,74);X.fillStyle=r.isNew?'#ffd34d':'#5be37a';X.fillRect(3+ox,y0,96,1);
-  txt(r.isNew?(g.tick%.4<.25?'NEW!':''):'DL',7+ox,y0+4,r.isNew?'#ffd34d':'#5be37a');txt(r.res+'M',96+ox,y0+4,'#9fe3db','right');
+  txt(r.isNew?(g.tick%.4<.25?'NEW!':''):'DL',7+ox,y0+4,r.isNew?'#ffd34d':'#5be37a');txt(r.res+'M '+r.lk+'L',96+ox,y0+4,'#9fe3db','right');
   X.fillStyle='#59d0ff';X.fillRect(18+ox,y0+14,66,46);X.imageSmoothingEnabled=false;X.drawImage(r.cv,19+ox,y0+15);
   txt(r.label,7+ox,y0+64,'#fff');txt('+'+r.pts,96+ox,y0+64,'#ffd34d','right')}
  const side=g.reveals.length&&!g.sel;
@@ -1021,7 +1064,7 @@ function menu(){
  <h3><span>ACT 2 · OPERATIONS</span><span>COMING SOON</span></h3>
  ${SOON.map((n,i)=>`<button class="mi" disabled><b>${i+MIS.length+1}</b><span>${n.toUpperCase()}<small>Coming soon</small></span><em></em></button>`).join('')}
  </div>
- <div class="row"><button class="btn alt" data-a="hangar">HANGAR</button><button class="btn alt" data-a="hs" data-m="1">HIGHSCORES</button><button class="btn alt" data-a="gallery">GALLERY ${galCount()}/${GAL.length*2}</button><button class="btn alt" data-a="about">ABOUT</button>${toggles(1)}</div>`);
+ <div class="row"><button class="btn alt" data-a="hangar">HANGAR</button><button class="btn alt" data-a="hs" data-m="1">HIGHSCORES</button><button class="btn alt" data-a="gallery">GALLERY ${galCount()}/${GAL.length*2}</button>${fmBtn()}<button class="btn alt" data-a="about">ABOUT</button>${toggles(1)}</div>`);
 }
 function loadoutHTML(){const eq=P.eq||[],own=MODS.filter(m=>P.own&&P.own[m.id]);
  return `<h3><span>LOADOUT · ${eq.length}/${SLOTS} SLOTS</span><span style="color:#ffd34d">$${P.bank}</span></h3>${own.length?`<div class="chips">${own.map(m=>`<button class="chip${eq.includes(m.id)?' on':''}" data-${eq.includes(m.id)?'uneq':'eq'}="${m.id}"><span class="mk">${m.k}</span> ${m.n}</button>`).join('')}</div>`:'<p class="note">No modules yet. Buy them in the hangar with the credits missions pay.</p>'}<div class="row"><button class="btn alt" data-a="hangar">HANGAR</button></div>`}
@@ -1068,6 +1111,7 @@ function shop(ctx){
  ${g.cfg.ops?`<p>Svalbard pass done, everything it took down is paid. Strikes ${g.strikes} of 3. The next orbit gets harder and faster: more pop-ups and shorter disaster deadlines. </p>`:''}
  <div class="stats"><div>Imaged<span>${o.img}</span></div><div>Delivered<span>${o.dl}</span></div><div>Points<span>${g.score}</span></div><div>Data on board<span>${Math.ceil(used(allImgs()))}</span></div></div>
  ${ordersHTML()}
+ ${(g.fmNew||[]).length?`<p style="color:#c38cff">New field manual card${g.fmNew.length>1?'s':''}: ${g.fmNew.map(id=>FM.find(c=>c.id===id).n).join(', ')}. ${fmBtn()}</p>`:''}
  ${cardsHTML()}
  <div class="row stick"><button class="btn" data-a="next">LAUNCH ORBIT ${g.orbit+1}</button></div>`);
 }
@@ -1089,7 +1133,7 @@ function missionEnd(){
  if(g.cfg.free){opsOver();return}
  const left=allImgs().filter(i=>i!==g.rec);let fin=0;const sc0=g.score;left.forEach(i=>{i.stale=true;deliver(i)});fin=g.score-sc0;
  const m=g.cfg,ok=g.orders.every(o=>o.done),st=ok?1+(g.score>=m.s[1])+(g.score>=m.s[2]):0,prev=P.stars[m.id]||0;
- P.stars[m.id]=Math.max(prev,st);save();g.state='result';
+ P.stars[m.id]=Math.max(prev,st);save();if(ok)fmUnlock('side');g.state='result';const fmN=(g.fmNew||[]).map(id=>FM.find(c=>c.id===id)).filter(Boolean);
  const nx=MIS.find(x=>x.id===m.id+1);
  show(`<h2>${ok?'MISSION COMPLETE':'MISSION FAILED'}</h2>
  <div class="big">${starStr(st)}</div>
@@ -1097,8 +1141,9 @@ function missionEnd(){
  <p>${ok?(m.boss?'The flood map is out and rescue teams have coordinates. Act 1 complete. ':'')+(st>prev?'New best for '+m.n+'.':m.n+' done.'):'Not every order reached the ground. Credits you earned are kept: buy a module in the hangar and try again.'} Score ${g.score}, ${g.units} units imaged.</p>
  ${ordersHTML()}
  <p>Rank: ${rank()} · $${P.bank}</p>
+ ${fmN.length?`<p style="color:#c38cff">New in your field manual: ${fmN.map(c=>c.n).join(', ')}.</p>`:''}
  <div id="hsbox"></div>
- <div class="row">${ok&&nx?`<button class="btn" data-a="brief" data-m="${nx.id}">NEXT MISSION</button>`:''}${ok&&!nx?`<button class="btn" data-a="free">OPERATIONS</button>`:''}<button class="btn ${ok?'alt':''}" data-a="retry">RETRY</button><button class="btn alt" data-a="menu">MISSIONS</button></div>`);
+ <div class="row">${ok&&nx?`<button class="btn" data-a="brief" data-m="${nx.id}">NEXT MISSION</button>`:''}${ok&&!nx?`<button class="btn" data-a="free">OPERATIONS</button>`:''}<button class="btn ${ok?'alt':''}" data-a="retry">RETRY</button>${fmN.length?fmBtn():''}<button class="btn alt" data-a="menu">MISSIONS</button></div>`);
  if(ok)jingle();
  hsOffer(m.id,g.score,st,ok);
 }
@@ -1113,7 +1158,7 @@ function opsOver(){
  buzz();if(dy){hsOffer(8,g.score,0,rk);if(rk)prepCard(dRec())}else hsOffer(0,g.score,0,true);
 }
 function pause(){g.state='pause';inp.a=inp.b=false;pa=pb=false;g.charging=false;stopStrip();
- show(`<h2>PAUSED</h2><p>${g.cfg.n}, orbit ${g.orbit}, ${Math.floor(g.t*MS/60)} of 90 minutes flown.</p>${ordersHTML()}<div class="row"><button class="btn" data-a="resume">RESUME</button>${g.cfg.ops?'<button class="btn alt" data-a="endnow">END RUN</button>':!g.cfg.free&&g.orders.every(o=>o.done)?'<button class="btn" data-a="endnow">END MISSION</button>':''}<button class="btn alt" data-a="gallery">GALLERY</button>${g.cfg.daily&&!g.cfg.practice?'':'<button class="btn alt" data-a="menu">ABANDON</button>'}${toggles()}</div>`)}
+ show(`<h2>PAUSED</h2><p>${g.cfg.n}, orbit ${g.orbit}, ${Math.floor(g.t*MS/60)} of 90 minutes flown.</p>${ordersHTML()}<div class="row"><button class="btn" data-a="resume">RESUME</button>${g.cfg.ops?'<button class="btn alt" data-a="endnow">END RUN</button>':!g.cfg.free&&g.orders.every(o=>o.done)?'<button class="btn" data-a="endnow">END MISSION</button>':''}<button class="btn alt" data-a="gallery">GALLERY</button>${fmBtn()}${g.cfg.daily&&!g.cfg.practice?'':'<button class="btn alt" data-a="menu">ABANDON</button>'}${toggles()}</div>`)}
 function donePrompt(){
  if(g.state!=='play')return;g.state='pause';inp.a=inp.b=false;pa=pb=false;g.charging=false;stopStrip();
  const m=g.cfg,st=1+(g.score>=m.s[1])+(g.score>=m.s[2]);
@@ -1145,6 +1190,8 @@ OV.addEventListener('click',e=>{
  else if(a==='menu'){g.state='menu';menu()}
  else if(a==='hangar'){g.hb=g.state==='brief'?g.pick:null;g.state='menu';shop('menu')}
  else if(a==='hback'){if(g.hb){const m=g.hb;g.hb=null;brief(m)}else menu()}
+ else if(a==='manual')manual();
+ else if(a==='fmback'){if(g.fmPrev!=null){g.state=g.fmPrevS;show(g.fmPrev);OV.scrollTop=g.fmY||0;g.fmPrev=null}else menu()}
  else if(a==='daily')dailyBrief();
  else if(a==='dgo')dailyGo();
  else if(a==='dshare')dShare(b);
