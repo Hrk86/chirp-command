@@ -54,6 +54,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 button.on,button:active{translate:0 3px;box-shadow:none}
 .ov{position:absolute;inset:0;display:none;overflow:auto;background:rgba(5,9,24,.9);padding:clamp(10px,3vw,22px);font-size:14px;line-height:1.45;color:#e7eef0}
 .ov.on{display:block}
+.ov .stick{position:sticky;bottom:calc(-1*clamp(10px,3vw,22px));margin-bottom:calc(-1*clamp(10px,3vw,22px));padding:14px 0 calc(clamp(10px,3vw,22px) + env(safe-area-inset-bottom,0px));background:linear-gradient(rgba(5,9,24,0),#050918 30%);z-index:3}
 .ov button:focus,.ov input:focus,.ov summary:focus{outline:3px solid #ffd34d;outline-offset:2px}
 .ov h2{font:clamp(11px,2.6vw,15px)/1.4 "Press Start 2P",monospace;color:#ffd34d;margin:0 0 10px}
 .ov h3{font:9px/1.4 "Press Start 2P",monospace;color:#9fe3db;margin:14px 0 6px;display:flex;justify-content:space-between;gap:8px}
@@ -211,6 +212,8 @@ const T={
 };
 const GR=['C','B','A'],gi=x=>GR.indexOf(x),capG=(g,c)=>c&&gi(g)>gi(c)?c:g;
 const ST0=[{n:'SVAL',f:'Svalbard 78N',x:120},{n:'TROLL',f:'Troll 72S',x:1620}];
+/* Operations and Daily: start each orbit just past Svalbard's coverage, so the orbit ends with the Svalbard pass (polar orbiters downlink there every orbit) */
+const homeOff=c=>c&&c.ops&&c.free?ST0[0].x+RANGE+12:0;
 const STP=[{n:'HBK',f:'Hartebeesthoek 26S',x:2440},{n:'MASP',f:'Maspalomas 28N',x:2980},{n:'KOU',f:'Kourou 5N',x:850},{n:'INUV',f:'Inuvik 68N',x:3380},{n:'AWAR',f:'Awarua 46S',x:1360}];
 
 const MIS=[
@@ -476,7 +479,7 @@ function newMission(cfg,state='play'){
   st:[...ST0,...STP.slice(0,P.u.stations)].map(s=>({...s})),orders:cfg.orders.map(o=>({...o,got:0,done:false})),
   targets:[],evs:[],waves:[],pops:[],mon:[],evq:[],banner:null,msg:'',msgT:0,tick:0,dlT:0,os:null,tiles:null,clouds:[]};
  if(g.ru)g.st=ST0.map(s=>({...s}));
- const n=cfg.free?1+UU().sats:1;for(let i=0;i<n;i++)g.sats.push({store:[],budget:0,off:i*W/n,wasIn:false,inSt:null,acc:rnd(2,6)});
+ const n=cfg.free?1+UU().sats:1;for(let i=0;i<n;i++)g.sats.push({store:[],budget:0,off:homeOff(cfg)+i*W/n,wasIn:false,inSt:null,acc:rnd(2,6)});
  if(cfg.daily)seeded('p',()=>{g.popT=rnd(5,9)});
  startOrbit();
 }
@@ -485,7 +488,7 @@ function startOrbit0(){
  if(g.cfg.boss){g.st=[...ST0,...STP.slice(0,UU().stations)].filter(s=>!(g.orbit===2&&s.n==='TROLL')).map(s=>({...s}))}
  if(g.cfg.ops){const n=g.orbit;g.dif={pop:[Math.max(7,27-n*3),Math.max(11,37-n*3)],evN:Math.min(4,1+Math.floor((n-1)/2)),evDl:Math.max(35,60-(n-1)*4)};
   g.st=[...ST0,...STP.slice(0,UU().stations)].map(s=>({...s}));
-  const r1=RNG(),r2=RNG();if(n>=4&&g.st.length>1&&r1<.5){const k=g.st.splice(Math.floor(r2*g.st.length),1)[0];g.outage=k.n}else g.outage=null}
+  const r1=RNG(),r2=RNG();if(n>=4&&g.st.length>1&&r1<.5){const k=g.st.splice(1+Math.floor(r2*(g.st.length-1)),1)[0];g.outage=k.n}else g.outage=null}
  g.tempo=g.cfg.ops?Math.min(1.7,Math.round((1+.07*(g.orbit-1))*100)/100):1;g.oS0=g.strikes;
  g.t=0;g.sats.forEach(s=>{s.budget=bmax();s.wasIn=false});g.os={img:0,dl:0,hum:0,chg:0,pts:0,wing:0};
  g.waves=[];g.charging=false;g.dw=null;g.strip=false;g.sw=[];g.rec=null;
@@ -509,7 +512,7 @@ function strike(a,b){
  g.banner={l:[`STRIKE ${g.strikes} OF 3`,a,b||''],c:'#8a1a1a',t:3};
  if(g.strikes>=3)g.overT=3;
 }
-function addSat(){if(!g.cfg.free)return;g.sats.push({store:[],budget:bmax(),off:0,wasIn:false,inSt:null,acc:rnd(2,6)});g.sats.forEach((s,i)=>s.off=i*W/g.sats.length)}
+function addSat(){if(!g.cfg.free)return;g.sats.push({store:[],budget:bmax(),off:0,wasIn:false,inSt:null,acc:rnd(2,6)});g.sats.forEach((s,i)=>s.off=homeOff(g.cfg)+i*W/g.sats.length)}
 function tileAt(x){return g.tiles[Math.floor(mod(x)/8)%NT]}
 function setTiles(x,k,w){for(let i=Math.floor((x-w)/8);i<=Math.floor((x+w)/8);i++)g.tiles[((i%NT)+NT)%NT]=k}
 function addT(type,x,extra){const t={type,x:mod(x),w:T[type].w,imaged:false,grade:null,delta:false,watch:false,ref:0,ev:null,sf:false,rev:0,cue:0,skT:0,life:null,vx:type==='ship'?rnd(-4,4):type==='storm'?-5:0,...extra};g.targets.push(t);return t}
@@ -1009,11 +1012,11 @@ function shop(ctx){
  if(ctx==='menu'){show(`<h2>HANGAR</h2><p>Upgrades stay with your satellite for every mission. Credits: <span style="color:#ffd34d">$${P.bank}</span></p>${cardsHTML()}<div class="row"><button class="btn alt" data-a="menu">BACK</button></div>`);return}
  const o=g.os;
  show(`<h2>ORBIT ${g.orbit}${g.cfg.ops?'':' OF '+g.cfg.orb} COMPLETE</h2>
- ${g.cfg.ops?`<p>Strikes ${g.strikes} of 3. The next orbit gets harder: more pop-ups and shorter disaster deadlines. Upgrades bought here last for this run only.</p>`:''}
+ ${g.cfg.ops?`<p>Svalbard pass done, everything it took down is paid. Strikes ${g.strikes} of 3. The next orbit gets harder and faster: more pop-ups and shorter disaster deadlines. Upgrades bought here last for this run only.</p>`:''}
  <div class="stats"><div>Imaged<span>${o.img}</span></div><div>Delivered<span>${o.dl}</span></div><div>Points<span>${g.score}</span></div><div>Data on board<span>${Math.ceil(used(allImgs()))}</span></div></div>
  ${ordersHTML()}
  <h3><span>${g.ru?'RUN UPGRADES':'HANGAR'}</span><span style="color:#ffd34d">$${wallet()}</span></h3>${cardsHTML()}
- <div class="row"><button class="btn" data-a="next">LAUNCH ORBIT ${g.orbit+1}</button></div>`);
+ <div class="row stick"><button class="btn" data-a="next">LAUNCH ORBIT ${g.orbit+1}</button></div>`);
 }
 function buy(id){
  const UV=UU(),u=U.find(x=>x.id===id),l=UV[id],c=u.c[l];
