@@ -212,8 +212,8 @@ const T={
 };
 const GR=['C','B','A'],gi=x=>GR.indexOf(x),capG=(g,c)=>c&&gi(g)>gi(c)?c:g;
 const ST0=[{n:'SVAL',f:'Svalbard 78N',x:120},{n:'TROLL',f:'Troll 72S',x:1620}];
-/* Operations and Daily: start each orbit just past Svalbard's coverage, so the orbit ends with the Svalbard pass (polar orbiters downlink there every orbit) */
-const homeOff=c=>c&&c.ops&&c.free?ST0[0].x+RANGE+12:0;
+/* every orbit starts just past Svalbard's coverage, so it ends with the Svalbard pass (polar orbiters downlink there every orbit) and the shop sees that money */
+const homeOff=c=>ST0[0].x+RANGE+12;
 const STP=[{n:'HBK',f:'Hartebeesthoek 26S',x:2440},{n:'MASP',f:'Maspalomas 28N',x:2980},{n:'KOU',f:'Kourou 5N',x:850},{n:'INUV',f:'Inuvik 68N',x:3380},{n:'AWAR',f:'Awarua 46S',x:1360}];
 
 const MIS=[
@@ -234,7 +234,7 @@ const MIS=[
   orders:[{c:'Intel desk',type:'chg',n:3,g:'B'},{c:'Harbour master',type:'city',n:3,g:'B'}],
   tips:['IMAGE RINGED SITES','THEY RETURN NEXT','ORBIT: MATCH REF']},
  {id:5,n:'Dark vessels by night',orb:2,B:true,dark:true,world:{sea:[18,40],land:[3,8]},types:['ship','dark'],mon:'none',s:[0,9000,15000],
-  brief:'Night side, heavy cloud: your display only shows what your beam lights up. Worse, some fishing vessels have switched off their transponder and don\'t show at all. Sweep the sea with B (water is dark: gain high). A hidden vessel under a good swath becomes a ? contact. Sweep far ahead so you have time to switch to A and identify it: that is tip and cue.',
+  brief:'Dark vessels are fishing boats that switched off their transponder (AIS) so nobody can track them. Radar sees them anyway. It is night and cloudy, so your screen only shows what your beam lights up. 1) Sweep the sea with B, gain high (water is dark): a hidden boat under a good swath pops up as a ? contact. 2) Point A at the ? and hold: that identifies it as a DARK VESSEL, which the Fisheries patrol pays for. Sweep far ahead so you have time to switch. That is tip and cue. Ordinary ships still pay as usual. Points arrive when your images reach a ground station; the grey number next to your score is what is still on board.',
   orders:[{c:'Fisheries patrol',type:'dark',n:3,g:'B'},{c:'Coast Guard',type:'det',n:5,g:'C'}],
   tips:['SWEEP SEA WITH B,','GAIN HIGH. THEN A','ON EACH ? CONTACT']},
  {id:6,n:'Moving targets',orb:2,B:true,pop:[7,12],world:{sea:[5,14],land:[10,24]},types:['city','farm','forest','ship'],mon:'none',s:[0,9000,14500],
@@ -705,6 +705,8 @@ function deliver(i){
  if(!i.wing&&(i.o===me()||isl()))popS('+'+tot,fresh?'#5be37a':'#d5dde6',0);
  if(!i.wing||g.msgT<=0)say(`DL ${i.wing?'SAT-'+i.wing+' ':''}${T[i.type].n} ${i.grade}${fresh?' FRESH':''} +${tot}`);
 }
+/* rough value of everything still on board (paid only when it reaches a ground station) */
+function pendV(){let v=0;const gm={A:1,B:.7,C:.4};for(const i of allImgs()){if(i.items)i.items.forEach(it=>{const d=T[it.type];if(d)v+=d.p*(gm[it.grade]||.4)*1.5*.5+(it.delta?400:0)});else{const d=T[i.type];if(d)v+=d.p*(gm[i.grade]||.4)*1.5*(i.mul||1)+(i.delta?400:0)}}return Math.round(v)}
 function pay(i,fresh,mul){
  const d=T[i.type];
  let pts=Math.round(d.p*{A:1,B:.7,C:.4}[i.grade]*(fresh?1.5:1)*mul*(i.mul||1));
@@ -869,7 +871,7 @@ function draw(){
  g.pops.forEach(p=>{const x=p.world?scr(p.x):p.x,y=p.world?gyAt(x)+p.y:p.y;txt(p.txt,Math.round(x),Math.round(y-p.t*14),p.c,'center')});
  // top HUD
  X.fillStyle='rgba(5,6,15,.72)';X.fillRect(0,0,210,34);
- txt('SCORE '+String(g.score).padStart(6,'0'),4,3);if(g.combo>=2)txt('X'+comboMul(g.combo),112,3,g.tick%.5<.3?'#ff9a40':'#ffd34d');
+ txt('SCORE '+String(g.score).padStart(6,'0'),4,3);{const pv=pendV();if(pv>0)txt('+'+(pv<1000?pv:(Math.min(99,pv/1000)).toFixed(1)+'K'),104,3,'#8f9bb8')}if(g.combo>=2)txt('X'+comboMul(g.combo),192,13,g.tick%.5<.3?'#ff9a40':'#ffd34d');
  const mm=Math.floor(mt()/60);if(g.cfg.ops&&g.state!=='title'&&g.state!=='menu'&&g.state!=='brief')for(let i=0;i<3;i++){const x=150+i*11;X.fillStyle=i<g.strikes?'#ff4a3a':'#2a3350';X.fillRect(x,3,8,8);if(i<g.strikes){X.fillStyle='#fff';for(let k=1;k<7;k++){X.fillRect(x+k,3+k,1,1);X.fillRect(x+7-k,3+k,1,1)}}}
  txt(`ORBIT ${g.orbit}${g.cfg.ops?'':'/'+g.cfg.orb}${g.tempo>1?' X'+g.tempo.toFixed(2):''}  T+${String(Math.floor(mm/60)).padStart(2,'0')}:${String(mm%60).padStart(2,'0')}`,4,13,'#d5dde6');
  const evA=g.evs.filter(e=>!e.done&&!e.failed).sort((a,b)=>a.dl-b.dl)[0],oO=g.orders.filter(o=>!o.done&&!o.failed),oA=oO[Math.floor(g.tick/3)%Math.max(1,oO.length)];
