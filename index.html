@@ -85,6 +85,9 @@ button.on,button:active{translate:0 3px;box-shadow:none}
 .card b{font:9px/1.5 "Press Start 2P",monospace;color:#fff}
 .card small{font-size:13px;color:#b6c0d4;flex:1}
 .card .btn{font-size:9px;padding:10px;align-self:flex-start}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}.slot{background:#0b1430;border:1px dashed #2a3a6a;border-radius:8px;padding:8px 4px;text-align:center;color:#6d7896;min-height:58px;font:inherit}.slot b{display:block;font:10px/1.6 "Press Start 2P",monospace;color:#6d7896}.slot small{display:block;font-size:11px;line-height:1.2}.slot.on{border:1px solid #59d0ff;background:#0f2440;color:#cfe8f5;cursor:pointer}.slot.on b{color:#59d0ff}
+.card.eq{border-color:#59d0ff}.mk{font:9px "Press Start 2P",monospace;color:#59d0ff;background:#0b1f38;border-radius:4px;padding:2px 4px}.note{color:#9aa6c2;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{background:#0f1834;border:1px solid #27325c;color:#cfd8ea;border-radius:16px;padding:6px 10px;font:13px system-ui,sans-serif;min-height:36px;cursor:pointer}.chip.on{border-color:#59d0ff;background:#0f2440;color:#fff}
 .pips{display:flex;gap:3px}.pips i{width:12px;height:6px;background:#27325c}.pips i.f{background:var(--sat)}
 .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,118px),1fr));gap:6px}
 .stats div{background:#0f1834;padding:7px 9px;border-radius:6px;font-size:13px;color:#b6c0d4}
@@ -98,6 +101,7 @@ kbd{font:12px "Chakra Petch",sans-serif;background:#0b2b35;border:1px solid #2c5
 @media(max-width:480px){.wrap{padding:8px 6px 30px}.console{padding:8px 8px 16px}.bezel{padding:6px 6px 8px}header{margin-bottom:8px}}
 .ov details{margin:8px 0;color:#b6c0d4}.ov summary{cursor:pointer;color:#9fe3db;min-height:32px;display:flex;align-items:center}
 .lead{font-size:16px}
+.plan{font:9px/2 "Press Start 2P",monospace;background:#0b1430;border:1px solid #2a4a8a;border-radius:8px;padding:8px 12px;margin:8px 0;color:#e7eef0}.plan .ka{color:#ffb066}.plan .kb{color:#59d0ff}.plan small{display:block;font:12px/1.4 system-ui,sans-serif;color:#9aa6c2;margin-top:4px}
 .hs{display:grid;gap:3px;margin:8px 0;font:10px/1.6 "Press Start 2P",monospace}
 .hs div{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;background:#0f1834;border-radius:5px;padding:6px 10px}
 .hs div.me{background:#3a2a08;color:#ffd34d}.hs i{font-style:normal;color:#7d86a0}.hs b{font-weight:400;text-align:right;white-space:nowrap}
@@ -155,8 +159,8 @@ kbd{font:12px "Chakra Petch",sans-serif;background:#0b2b35;border:1px solid #2c5
     </div>
     <div>
       <h2>Keys</h2>
-      <p><kbd>←</kbd> <kbd>→</kbd> steer, <kbd>↑</kbd> <kbd>↓</kbd> gain, <kbd>X</kbd> or <kbd>Space</kbd> A, <kbd>Z</kbd> B, <kbd>Tab</kbd> select (orders), <kbd>Enter</kbd> start.</p>
-      <p>On a phone, tap the screen to aim and drag up or down during a sweep to ride the gain. Progress, credits and upgrades are saved in this browser.</p>
+      <p><kbd>←</kbd> <kbd>→</kbd> steer, <kbd>↑</kbd> <kbd>↓</kbd> gain, <kbd>X</kbd> or <kbd>Space</kbd> A, <kbd>Z</kbd> B, <kbd>Tab</kbd> select (orders), <kbd>Enter</kbd> start, <kbd>M</kbd> music on or off.</p>
+      <p>On a phone, tap the screen to aim and drag up or down during a sweep to ride the gain. Images only pay once they reach a ground station. Progress, credits and modules are saved on this device; highscores also go to the online leaderboard when it is reachable.</p>
     </div>
   </section>
 </div>
@@ -248,6 +252,15 @@ const MIS=[
 ];
 const SOON=['Constellation','Debris field','Hurricane alley','The Jammer (boss)'];
 const SHORT={1:['Your first customer, the Coast Guard, needs ships imaged.','NEW · SPOT WITH A'],2:['Fields come in rows. Sweep them in one go with B.','NEW · STRIP WITH B + GAIN'],3:['Wildfires break out. Image them and get the data down before the deadline.','NEW · DEADLINES'],4:['Image the ringed sites, then match their angle next orbit to see what changed.','NEW · CHANGE DETECTION'],5:['Night and cloud. Some boats hide: find them with B, identify them with A.','NEW · TIP AND CUE'],6:['Targets pop up for seconds. Keep radar time in reserve.','NEW · POP-UPS'],7:['A typhoon is heading for a megacity. Three orbits, three phases.','BOSS · EVERYTHING YOU LEARNED']};
+/* the plan: three steps per mission, shown in the briefing and on screen when the mission starts */
+const PLAN={1:['1 AIM TILL INC IS GREEN','2 HOLD A, LET GO IN GREEN','3 KEEP BEAM ON THE SHIP'],
+ 2:['1 SET ANGLE, THEN HOLD B','2 UP/DOWN: GAIN IN GREEN','3 FOREST GRADE A: USE A'],
+ 3:['1 FIRE ALERT: IMAGE IT','2 DOWNLINK BEFORE DEADLINE','3 KEEP MEMORY FREE FOR IT'],
+ 4:['1 ORBIT 1: IMAGE RINGS','2 LATER: WAIT FOR GREEN','3 SHOOT: CHANGE MAP +400'],
+ 5:['1 B FIRST: SWEEP THE SEA','2 GAIN HIGH: ? CONTACTS','3 THEN A ON EACH ?'],
+ 6:['1 SAVE RADAR TIME','2 POP-UP! DROP EVERYTHING','3 A: TRACK IT AS IT MOVES'],
+ 7:['1 ORBIT 1: A ON DISTRICTS','2 STORM: B. ORBIT 2: SOS','3 ORBIT 3: SAME ANGLES']};
+const planHTML=id=>PLAN[id]?`<div class="plan">${PLAN[id].map(l=>`<div>${l.replace(/\bA\b/g,'<span class="ka">A</span>').replace(/\bB\b/g,'<span class="kb">B</span>')}</div>`).join('')}<small>Images pay out when they reach a ground station.</small></div>`:'';
 /* play-not-read tutorials: shown on a mission's first play, one prompt at a time */
 const near=(f,r)=>g.targets.some(t=>f(t)&&Math.abs(wd(t.x-satX(me())))<r);
 const TUT={
@@ -274,16 +287,23 @@ const TUT={
 const FREE={id:0,n:'Operations',orb:1e9,B:true,free:true,ops:true,pop:[15,22],world:{sea:[5,22],land:[6,26]},types:null,mon:'random',ev:true,orders:[],s:null,tips:null};
 
 const U=[
- {id:'stations',n:'Ground station',d:()=>`Adds ${STP[UU().stations]?STP[UU().stations].f:'a station'} to the network. More passes, fresher data.`,c:[450,650,850,1050,1250],max:5},
- {id:'ant',n:'Larger antenna',d:()=>'More antenna gain: the spot dwell shrinks from 1.6 to 1.2 to 0.9 s, so each shot costs less radar time, and the green power zone widens.',c:[500,900],max:2},
- {id:'chirp',n:'Wider chirp bandwidth',d:()=>'A wider frequency sweep sharpens images across the track: spot images go from 1 m to 0.5 m, and grade A needs 75%, then 70% quality instead of 80%.',c:[600,1000],max:2},
- {id:'proc',n:'On-board processing',d:()=>'Focus and compress on board: 35% / 55% / 70% less data to downlink.',c:[450,800,1300],max:3},
- {id:'link',n:'Ka-band downlink',d:()=>'Faster downlink: 6 → 9 → 13 GB per second.',c:[500,950],max:2},
- {id:'batt',n:'Bigger battery',d:()=>'+50 s of radar time per orbit. Every second the beam is on costs radar time, more at high power.',c:[350,600,900],max:3},
- {id:'store',n:'Solid-state recorder',d:()=>'+16 GB of on-board memory (32 GB to start).',c:[300,550,850],max:3},
+ {id:'stations',n:'Ground station',d:()=>`Adds ${STP[UU().stations]?STP[UU().stations].f:'a station'} to the network: one more downlink pass per orbit, so images come down sooner (the first station after a capture pays 1.5x).`,c:[900,1200,1500,1800,2100],max:5},
  {id:'sats',n:'Wingman satellite',free:1,d:()=>'A second satellite on your orbit that images on its own (grade B) and downlinks at stations.',c:[600,1100,1800],max:3},
  {id:'isl',n:'Sat-to-sat laser link',free:1,d:()=>'The fleet shares memory, and any satellite over a station downlinks everyone\'s images, yours included.',c:[900],max:1,req:()=>UU().sats>0,rq:'NEEDS WINGMAN'}
 ];
+/* ---------- satellite modules: the bus has 4 slots, so you choose a loadout ---------- */
+const SLOTS=4;
+const MODS=[
+ {id:'ant',n:'Large antenna',k:'ANT',c:1500,lv:{ant:2},d:'Spot dwell 1.6 → 0.9 s: shots are quicker and cheaper, and the green power zone is wider.'},
+ {id:'chirp',n:'Wide chirp',k:'CHP',c:1800,lv:{chirp:2},d:'Sharper images (0.5 m): grade A needs 70% quality instead of 80%.'},
+ {id:'batt',n:'Big battery',k:'BAT',c:1200,lv:{batt:2},d:'+100 s of radar time per orbit.'},
+ {id:'store',n:'Solid-state recorder',k:'REC',c:1000,lv:{store:2},d:'Memory 32 → 64 GB: carry more between stations.'},
+ {id:'proc',n:'On-board processor',k:'PRC',c:1400,lv:{proc:2},d:'Focus images on board: 55% less data to downlink.'},
+ {id:'link',n:'Ka-band downlink',k:'KA',c:1300,lv:{link:2},d:'Downlink 6 → 13 GB/s: twice the data per station pass.'},
+ {id:'scan',n:'Wide swath (ScanSAR)',k:'SCN',c:2000,d:'B sweeps a swath 3x as wide, but swath images top out at grade C. Finds hidden contacts fast.'},
+ {id:'squint',n:'Squint steering',k:'SQT',c:1600,d:'The beam can lean forward and back: every target accepts 6° more incidence on each side.'},
+ {id:'ai',n:'On-board AI detection',k:'AI',c:2200,d:'Flags hidden vessels ahead as ? contacts without a swath. You still identify them with A.'}];
+const mPrice=c=>g&&g.ru?Math.round(c*.5/50)*50:c;
 
 /* ---------- radar image generator: 64x44, 4 grey shades, sharpness from how the image was taken ---------- */
 const LV=[[8,10,14],[70,74,80],[150,154,160],[235,238,242]];
@@ -393,6 +413,7 @@ async function hsScreen(mid){
  const {list,online}=await hsTop(mid),el=document.getElementById('hslist');if(!el)return;
  el.innerHTML=hsRows(list);document.getElementById('hstag').textContent=online?'WORLD TOP 10':'ON THIS DEVICE';
 }
+if(!P.own){P.own={};P.eq=[];['ant','chirp','proc','link','batt','store'].forEach(k=>{if((P.u[k]||0)>0){P.own[k]=true;if(P.eq.length<4)P.eq.push(k)}});try{localStorage.setItem('chirp_p',JSON.stringify(P))}catch(e){}}
 if(!P.v){const o=P.stars;P.stars={1:o[1]||0,2:o[2]||0,4:o[3]||0,5:Math.max(o[4]||0,o[5]||0),6:o[6]||0};P.v=2;save()}
 const totalStars=()=>MIS.reduce((a,m)=>a+(P.stars[m.id]||0),0);
 const rank=()=>{const s=totalStars();return s>=18?'Mission director':s>=12?'Senior operator':s>=5?'Operator':'Cadet'};
@@ -462,7 +483,11 @@ const inp={left:false,right:false,up:false,down:false,a:false,b:false};let pa=fa
 const stars=Array.from({length:80},()=>({x:Math.random()*256,y:Math.random()*150,s:Math.random()*.8+.2,c:Math.random()<.2?'#9cc8ff':'#d8dcf0'}));
 
 const RK=6.25,pf=e=>.5+e/100,TAPMS=110; /* radar seconds per second of beam-on time; power factor */
-const UU=()=>g&&g.ru?g.ru:P.u, wallet=()=>g&&g.ru?g.cr:P.bank;
+const eqList=()=>g&&g.ru?(g.req||[]):(P.eq||[]),has=id=>eqList().includes(id);
+const UU=()=>{const b=g&&g.ru?g.ru:P.u,o={stations:b.stations||0,sats:b.sats||0,isl:b.isl||0,ant:0,chirp:0,proc:0,link:0,batt:0,store:0};
+ eqList().forEach(id=>{const m=MODS.find(x=>x.id===id);if(m&&m.lv)Object.assign(o,m.lv)});return o},
+ wallet=()=>g&&g.ru?g.cr:P.bank;
+const SQ=()=>has('squint')?6:0,aw=d=>[d.a[0]-SQ(),d.a[1]+SQ()],swX=()=>has('scan')?FOOT*1.5:0;
 const bmax=()=>170+50*UU().batt, cap=()=>32+16*UU().store, rate=()=>[6,9,13][UU().link], procF=()=>[1,.65,.45,.3][UU().proc], dwellT=()=>[1.6,1.2,.9][UU().ant], ew=()=>4*UU().ant;
 const satX=s=>mod(g.t*SPD+s.off), me=()=>g.sats[0];
 const mt=()=>((g.orbit-1)*OT+g.t)*MS;
@@ -478,10 +503,11 @@ function newMission(cfg,state='play'){
  g={state,cfg,orbit:1,t:0,score:0,units:0,hum:0,chg:0,dl:0,seq:0,sats:[],aim:28,charge:0,charging:false,cT:0,cool:0,dw:null,strip:false,sw:[],stT:0,sel:false,ru:cfg.ops&&state==='play'?{...DU}:null,cr:0,strikes:0,ordT:3,gain:50,combo:0,reveals:[],ui:{},tut:!(P.stars[cfg.id]>0)?TUT[cfg.id]||null:null,tutI:0,tutT:0,tutVis:false,nd:50,gq:1,popT:cfg.pop?rnd(5,9):0,
   st:[...ST0,...STP.slice(0,P.u.stations)].map(s=>({...s})),orders:cfg.orders.map(o=>({...o,got:0,done:false})),
   targets:[],evs:[],waves:[],pops:[],mon:[],evq:[],banner:null,msg:'',msgT:0,tick:0,dlT:0,os:null,tiles:null,clouds:[]};
- if(g.ru)g.st=ST0.map(s=>({...s}));
+ if(g.ru){g.st=ST0.map(s=>({...s}));g.req=[]}
  const n=cfg.free?1+UU().sats:1;for(let i=0;i<n;i++)g.sats.push({store:[],budget:0,off:homeOff(cfg)+i*W/n,wasIn:false,inSt:null,acc:rnd(2,6)});
  if(cfg.daily)seeded('p',()=>{g.popT=rnd(5,9)});
  startOrbit();
+ if(state==='play'&&PLAN[cfg.id]&&!cfg.free&&!g.banner)g.banner={l:PLAN[cfg.id],c:'#1d3a6a',t:5};
 }
 function startOrbit(){seeded('w',startOrbit0)}
 function startOrbit0(){
@@ -571,7 +597,7 @@ function spawnEvent(){
 /* incidence you would get pointing the beam at ground offset dx from the satellite's nadir (null if out of reach) */
 function incOf(dx){if(Math.abs(dx)>geo(50).x)return null;let lo=-50,hi=50;for(let i=0;i<22;i++){const m=(lo+hi)/2;if(geo(m).x<dx)lo=m;else hi=m}return geo((lo+hi)/2).inc}
 function footNow(){const G=geo(g.aim);return{fx:mod(satX(me())+G.x),inc:G.inc,x:G.x}}
-function under(fx,list){return list.filter(t=>Math.abs(wd(t.x-fx))<t.w/2+FOOT/2).sort((a,b)=>Math.abs(wd(a.x-fx))-Math.abs(wd(b.x-fx)))}
+function under(fx,list,ext=0){return list.filter(t=>Math.abs(wd(t.x-fx))<t.w/2+FOOT/2+ext).sort((a,b)=>Math.abs(wd(a.x-fx))-Math.abs(wd(b.x-fx)))}
 function startCharge(){
  if(g.cool>0||g.dw||g.strip)return;
  if(me().budget<dwellT()*RK*.5){say('NO RADAR TIME LEFT');buzz();return}
@@ -585,7 +611,7 @@ function releaseSpot(){
  s.budget-=cost;g.cool=.25;chirp(e);
  if(!tg){g.combo=0;g.waves.push({fx:f.fx,t:0,res:{t:'EMPTY GROUND',c:'#a7adb6'}});return}
  const d=T[tg.type];tg.rev=3;
- g.dw={t:0,D:dwellT(),tg,pq:band(e,d.e[0]-ew(),d.e[1]+ew(),28),e,on:0,aq:band(f.inc,d.a[0],d.a[1],12),inc:f.inc,pT:0};
+ g.dw={t:0,D:dwellT(),tg,pq:band(e,d.e[0]-ew(),d.e[1]+ew(),28),e,on:0,aq:band(f.inc,aw(d)[0],aw(d)[1],12),inc:f.inc,pT:0};
 }
 function updDwell(dt){
  const w=g.dw,f=footNow(),d=T[w.tg.type];w.t+=dt;w.tg.rev=3;
@@ -598,7 +624,7 @@ function updDwell(dt){
  if(gr)gr=capG(gr,d.cap.spot);
  g.combo=gr==='A'?g.combo+1:0;
  const iq={ax:1+(1-fr)*8,rg:[2,1,1][UU().chirp],noise:Math.min(.4,(1-w.pq)*.3+(1-aq)*.15),sm:w.tg.vx?Math.round((1-fr)*6+Math.abs(w.tg.vx)/6):0};
- if(!gr)res={t:fr<.5?'LOST TRACK':w.pq<aq?(w.e<d.e[0]?'UNDERPOWERED':'SATURATED'):(inc<d.a[0]?'TOO STEEP':'TOO SHALLOW'),c:'#ff5a4a',ok:0};
+ if(!gr)res={t:fr<.5?'LOST TRACK':w.pq<aq?(w.e<d.e[0]?'UNDERPOWERED':'SATURATED'):(inc<aw(d)[0]?'TOO STEEP':'TOO SHALLOW'),c:'#ff5a4a',ok:0};
  else{const r=capture(me(),w.tg,gr,inc,iq);res=r?{t:resTxt(gr,r),c:gc(gr),ok:1}:{t:'MEMORY FULL',c:'#ff5a4a',ok:0}}
  if(g.combo>=2&&res.ok)popS('COMBO X'+comboMul(g.combo),'#ff9a40',-20);
  echo(res.ok);g.pops.push({x:w.tg.x,y:-26,t:0,txt:res.t,c:res.c,world:true});g.dw=null;
@@ -633,7 +659,7 @@ function updStrip(dt){
  s.budget-=c;g.rec.size+=add;g.rec.rem+=add;const f=footNow(),sw=g.sw[g.sw.length-1];if(sw)sw.b=f.fx;
  const nd=surfAt(f.fx)[0],gq=band(g.gain,nd-11,nd+11,14);g.nd=nd;g.gq=gq;
  g.stT-=dt;if(g.stT<=0){g.stT=.13;tone('sawtooth',300,900,.08,gq>=.7?.012:.005)}
- for(const t of under(f.fx,g.targets.filter(t=>!t.imaged))){
+ for(const t of under(f.fx,g.targets.filter(t=>!t.imaged),swX())){
   const d=T[t.type];
   if(d.pop)continue;
   if(d.hid){
@@ -641,10 +667,10 @@ function updStrip(dt){
     g.pops.push({x:t.x,y:-26,t:0,txt:'? CONTACT',c:'#ffd34d',world:true});tone('square',1500,900,.12,.04)}
    continue}
   t.rev=3;
-  const aq=band(f.inc,d.a[0],d.a[1],12);
+  const aq=band(f.inc,aw(d)[0],aw(d)[1],12);
   if(aq<.7||gq<.7){if(!(t.skT>0)){t.skT=1.2;g.pops.push({x:t.x,y:-26,t:0,txt:aq<gq?'BAD ANGLE':(g.gain>nd?'SATURATED':'TOO DARK'),c:'#ff5a4a',world:true})}continue}
-  const gr=capG(aq>=.95&&gq>=.9?'A':'B',d.cap.strip||'B');
-  const r=stripCap(t,t.type==='storm'?(aq>=.95&&gq>=.9?'A':'B'):gr,f.inc);
+  let gr=capG(aq>=.95&&gq>=.9?'A':'B',d.cap.strip||'B');if(t.type==='storm')gr=aq>=.95&&gq>=.9?'A':'B';if(has('scan'))gr=capG(gr,'C');
+  const r=stripCap(t,gr,f.inc);
   g.pops.push({x:t.x,y:-26,t:0,txt:resTxt(t.grade,r),c:gc(t.grade),world:true});tone('square',880,1320,.06,.025);
  }
 }
@@ -720,7 +746,7 @@ function pay(i,fresh,mul){
   if(o.type==='chg'?i.delta:o.type==='hum'?helped:(o.type===i.type&&gi(i.grade)>=gi(o.g))){o.got++;if(o.got>=o.n){o.done=true;pts+=500;if(g.cfg.ops){g.ordDone=(g.ordDone||0)+1;if(g.ordDone%3===0&&g.strikes>0){g.strikes--;setTimeout(()=>{if(g.state==='play')g.banner={l:['3 ORDERS DONE','TRUST RESTORED','STRIKES '+g.strikes+' OF 3'],c:'#1f8a4a',t:2.6}},3200)}}g.banner={l:['ORDER COMPLETE',o.c.toUpperCase(),'+500'],c:'#1d5a8a',t:3};jingle();
    if(g.state==='play'&&!g.cfg.free&&!g.prompted&&g.orders.every(x=>x.done)){g.prompted=true;g.promptT=2.2}}}
  }
- g.score+=pts;if(g.ru)g.cr+=Math.round(pts*.6);else P.bank+=Math.round(pts*.6);g.dl++;g.os.dl++;g.os.pts+=pts;
+ g.score+=pts;if(g.ru)g.cr+=Math.round(pts*.6);else P.bank+=Math.round(pts*.3);g.dl++;g.os.dl++;g.os.pts+=pts;
  return pts;
 }
 function say(m){g.msg=m;g.msgT=2.4}
@@ -755,6 +781,8 @@ function update(dt,rdt=dt){
   if(g.cfg.dark){if(Math.abs(wd(t.x-fx))<52)t.rev=2.5;else if(t.rev>0)t.rev-=dt}
   if(t.skT>0)t.skT-=dt;
   const busy=g.dw&&g.dw.tg===t;
+  if(has('ai')&&T[t.type].hid&&!t.imaged&&!(t.cue>0)){const dx=wd(t.x-satX(me()));if(dx>40&&dx<230){t.cue=12;t.rev=3;g.pops.push({x:t.x,y:-26,t:0,txt:'AI: ? CONTACT',c:'#c38cff',world:true});tone('square',1500,900,.12,.03)}}
+  if(has('ai')&&t.cue>0&&!t.imaged)t.rev=Math.max(t.rev,1);
   if(t.cue>0&&!t.imaged&&!busy){t.cue-=dt;if(t.cue<=0)g.pops.push({x:t.x,y:-26,t:0,txt:'CONTACT LOST',c:'#a7adb6',world:true})}
   if(t.life!=null&&!t.imaged&&!busy){t.life-=dt;if(t.life<=0){t.gone=true;g.pops.push({x:t.x,y:-26,t:0,txt:'GONE',c:'#a7adb6',world:true});if(g.cfg.ops){g.popMiss=(g.popMiss||0)+1;if(g.popMiss%2===0)strike('2ND POP-UP ESCAPED',T[t.type].n);else g.banner={l:['POP-UP ESCAPED','NEXT ESCAPE','IS A STRIKE'],c:'#6b4a1a',t:2.4}}}}});
  g.targets=g.targets.filter(t=>!t.gone);
@@ -799,7 +827,7 @@ function draw(){
  const f=footNow(),fsx=128+f.x,fsy=gyAt(fsx);
  const open=g.targets.filter(t=>!t.imaged&&vis(t));
  const hov=g.dw?g.dw.tg:under(f.fx,open)[0]||open.filter(t=>Math.abs(wd(t.x-f.fx))<60).sort((a,b)=>Math.abs(wd(a.x-f.fx))-Math.abs(wd(b.x-f.fx)))[0];
- const hd=hov&&T[hov.type],inA=hd&&f.inc>=hd.a[0]&&f.inc<=hd.a[1];
+ const hd=hov&&T[hov.type],inA=hd&&f.inc>=aw(hd)[0]&&f.inc<=aw(hd)[1];
  const dm=hov&&hov.delta?Math.abs(f.inc-hov.ref):null,dOK=dm!==null&&dm<=7,dCol=dm===null?null:dOK?'#5be37a':dm<=15?'#ffd34d':'#ff8a8a';
  const firing=g.dw||g.strip;
  if(g.charging||firing){const al=firing?.22+.1*Math.sin(g.tick*40):.1+g.charge/100*.3;X.fillStyle=g.strip?`rgba(89,208,255,${al})`:dOK?`rgba(91,227,122,${al+.06})`:`rgba(255,140,40,${al})`;X.beginPath();X.moveTo(126,SY+5);X.lineTo(130,SY+5);X.lineTo(fsx+FOOT/2,gyAt(fsx+FOOT/2));X.lineTo(fsx-FOOT/2,gyAt(fsx-FOOT/2));X.closePath();X.fill()}
@@ -818,7 +846,7 @@ function draw(){
  }
  // radar-lit patch at night
  if(dark){X.fillStyle='rgba(120,255,200,.10)';for(let x=Math.round(fsx-52);x<fsx+52;x+=2)X.fillRect(x,Math.round(gyAt(x))-12,2,14)}
- g.sw.forEach(w=>{const a=Math.min(scr(w.a),scr(w.b)),b=Math.max(scr(w.a),scr(w.b))+FOOT/2,a0=a-FOOT/2;X.fillStyle=`rgba(89,208,255,${w.live?.45:.45*(1-w.t/2.5)})`;for(let x=Math.max(-4,Math.floor(a0));x<Math.min(260,b);x+=2)X.fillRect(x,Math.round(gyAt(x))+1,2,3)});
+ g.sw.forEach(w=>{const hw=FOOT/2+swX(),a=Math.min(scr(w.a),scr(w.b)),b=Math.max(scr(w.a),scr(w.b))+hw,a0=a-hw;X.fillStyle=`rgba(89,208,255,${w.live?.45:.45*(1-w.t/2.5)})`;for(let x=Math.max(-4,Math.floor(a0));x<Math.min(260,b);x+=2)X.fillRect(x,Math.round(gyAt(x))+1,2,3)});
  const on=g.dw?g.dw.isOn:null;X.fillStyle=g.dw?(on?'#5be37a':'#ff5a4a'):g.strip?(g.gq>=.7?'#59d0ff':'#ff5a4a'):g.charging?'#ff8a1f':dCol||(inA?'#5be37a':'#e6ecf5');
  const fl=Math.round(fsx-FOOT/2),fr=Math.round(fsx+FOOT/2),yl=Math.round(gyAt(fl)),yr=Math.round(gyAt(fr));
  X.fillRect(fl,yl-4,1,6);X.fillRect(fl,yl-4,3,1);X.fillRect(fr,yr-4,1,6);X.fillRect(fr-2,yr-4,3,1);
@@ -865,7 +893,7 @@ function draw(){
   if(w.t>=.3&&w.t<.42){X.fillStyle='rgba(255,255,255,.5)';X.fillRect(Math.round(ex-FOOT/2),Math.round(ey)-14,FOOT,24)}
  });
  if(s.inSt){const dx=scr(s.inSt.x),dyy=gyAt(dx)-12;X.fillStyle='#59d0ff';for(let j=0;j<8;j++){const u=(g.tick*1.4+j/8)%1;X.fillRect(Math.round(128+(dx-128)*u),Math.round(SY+6+(dyy-SY-6)*u),2,2)}}
- X.drawImage(S.sat,110,SY-7,36,12);
+ X.drawImage(S.sat,110,SY-7,36,12);satMods();
  if(g.tick%1<.5){X.fillStyle='#ff5a4a';X.fillRect(127,SY-8,2,2)}
  if(firing||g.charging){X.fillStyle=g.strip?'#9fe3ff':'rgba(255,154,64,.9)';X.fillRect(126,SY+2,5,1)}
  g.pops.forEach(p=>{const x=p.world?scr(p.x):p.x,y=p.world?gyAt(x)+p.y:p.y;txt(p.txt,Math.round(x),Math.round(y-p.t*14),p.c,'center')});
@@ -883,7 +911,7 @@ function draw(){
  // bottom HUD
  X.fillStyle='#0b0f1e';X.fillRect(0,PT,256,224-PT);X.fillStyle='#2a3350';X.fillRect(0,PT,256,1);
  if(g.strip||g.gainShow>0){const sf=surfAt(f.fx);txt(sf[1],3,176,g.gq>=.7?'#59d0ff':'#ff5a4a');txt('UP/DN GAIN',253,176,'#6d7896','right')}
- else if(hov){txt(hd.n+(hov.delta?' REF'+hov.ref+(dOK?' MATCH':''):hov.watch?' WATCH':''),3,176,hov.ev?'#ff5a4a':hov.delta?dCol:hov.watch?'#ffd34d':'#fff');txt(`I${hd.a[0]}-${hd.a[1]} ${g.cfg.B?hd.m:'A'}`,253,176,'#9fe3db','right')}
+ else if(hov){txt(hd.n+(hov.delta?' REF'+hov.ref+(dOK?' MATCH':''):hov.watch?' WATCH':''),3,176,hov.ev?'#ff5a4a':hov.delta?dCol:hov.watch?'#ffd34d':'#fff');txt(`I${aw(hd)[0]}-${aw(hd)[1]} ${g.cfg.B?hd.m:'A'}`,253,176,'#9fe3db','right')}
  else txt(dark?'SWEEP AHEAD TO FIND':night?'NIGHT SIDE: SAR STILL SEES':'NO TARGET NEAR BEAM',3,176,'#6d7896');
  const u=used(poolOf(s)),capT=capOf();
  txt('RDR',2,186,'#d5dde6');bar(28,186,58,s.budget/bmax(),s.budget<20?'#ff5a4a':'#59d0ff');txt(String(Math.max(0,Math.floor(s.budget))),90,186,'#d5dde6');
@@ -941,6 +969,15 @@ function titleTap(px,py){
 const wrapT=(str,n)=>{const out=[];let l='';String(str).split(' ').forEach(w=>{if(l&&(l+' '+w).length>n){out.push(l);l=w}else l=l?l+' '+w:w});if(l)out.push(l);return out};
 /* side box, used while a downlinked image card is showing on the left */
 function sideBox(lines,bg,edge,blink){const x=102,y=64,w=152,hh=8+lines.length*10;X.fillStyle=bg;X.fillRect(x,y,w,hh);X.fillStyle=blink?(g.tick%.4<.2?'#fff':'rgba(255,255,255,.4)'):edge;X.fillRect(x,y,w,1);X.fillRect(x,y+hh-1,w,1);lines.forEach(([l,c],i)=>txt(l,x+w/2,y+5+i*10,c,'center'))}
+/* what you bolted on shows on the satellite */
+function satMods(){const P1=(c,x,y,w,h)=>{X.fillStyle=c;X.fillRect(x,y,w,h)};
+ if(has('ant'))P1('#d8dee9',116,SY+5,24,2);
+ if(has('scan'))for(let x=117;x<139;x+=4)P1('#59d0ff',x,SY+5,2,2);
+ if(has('batt')){P1('#2f6fd6',103,SY-6,6,10);P1('#2f6fd6',147,SY-6,6,10);P1('#8fb8ff',104,SY-5,1,8);P1('#8fb8ff',148,SY-5,1,8)}
+ if(has('link')){P1('#ffd34d',127,SY-10,2,3);P1('#ffd34d',124,SY-11,8,1)}
+ if(has('ai')&&g.tick%1<.6)P1('#c38cff',133,SY-9,2,2);
+ if(has('squint')){P1('#ff9a40',115,SY+4,2,3);P1('#ff9a40',139,SY+4,2,3)}
+ [['store','#9fe3db'],['proc','#ffd34d'],['chirp','#ff8a5a']].forEach(([id,c],i)=>{if(has(id))P1(c,123+i*4,SY+1,2,2)})}
 function selPanel(){
  X.fillStyle='rgba(8,12,30,.92)';X.fillRect(12,40,232,116);X.fillStyle='#59d0ff';X.fillRect(12,40,232,1);X.fillRect(12,155,232,1);
  txt(g.cfg.n.toUpperCase(),20,46,'#ffd34d');
@@ -986,11 +1023,14 @@ function menu(){
  </div>
  <div class="row"><button class="btn alt" data-a="hangar">HANGAR</button><button class="btn alt" data-a="hs" data-m="1">HIGHSCORES</button><button class="btn alt" data-a="gallery">GALLERY ${galCount()}/${GAL.length*2}</button><button class="btn alt" data-a="about">ABOUT</button>${toggles(1)}</div>`);
 }
+function loadoutHTML(){const eq=P.eq||[],own=MODS.filter(m=>P.own&&P.own[m.id]);
+ return `<h3><span>LOADOUT · ${eq.length}/${SLOTS} SLOTS</span><span style="color:#ffd34d">$${P.bank}</span></h3>${own.length?`<div class="chips">${own.map(m=>`<button class="chip${eq.includes(m.id)?' on':''}" data-${eq.includes(m.id)?'uneq':'eq'}="${m.id}"><span class="mk">${m.k}</span> ${m.n}</button>`).join('')}</div>`:'<p class="note">No modules yet. Buy them in the hangar with the credits missions pay.</p>'}<div class="row"><button class="btn alt" data-a="hangar">HANGAR</button></div>`}
 function brief(m){
  g.state='brief';g.pick=m;
  show(`<h2>${m.boss?'BOSS':'MISSION '+m.id}: ${m.n.toUpperCase()}</h2>
- <p class="lead">${SHORT[m.id][0]}</p><p class="newchip">${SHORT[m.id][1]}</p>
+ <p class="lead">${SHORT[m.id][0]}</p><p class="newchip">${SHORT[m.id][1]}</p>${planHTML(m.id)}
  ${P.stars[m.id]>0?'':'<p>You will be guided step by step in the mission.</p>'}
+ ${loadoutHTML()}
  <div class="row"><button class="btn" data-a="launch">LAUNCH</button><button class="btn alt" data-a="menu">BACK</button></div>
  <h3><span>TASKING ORDERS</span><span>${m.orb} ORBITS</span></h3>
  <div class="ord">${m.orders.map(o=>`<div><b style="font-weight:500">${o.c}</b><span>${o.type==='chg'?o.n+' CHANGES':o.type==='det'?o.n+' DETECTIONS':o.type==='hum'?o.n+' FIRES IN TIME':o.n+' × '+T[o.type].n+' '+o.g+'+'}</span></div>`).join('')}</div>
@@ -1004,29 +1044,45 @@ function endOrbit(){
 }
 function ordersHTML(){return g.orders.length?`<div class="ord">${g.orders.map(o=>`<div class="${o.done?'ok':o.failed?'no':''}"><b style="font-weight:500">${o.c}</b><span>${oLbl(o)} ${Math.min(o.got,o.n)}/${o.n}${o.failed?' LOST':o.dl&&!o.done?' · '+Math.max(0,Math.ceil((o.dl-mt())/60))+' MIN':''}</span></div>`).join('')}</div>`:''}
 function cardsHTML(){
- const UV=UU(),cash=wallet();
- return `<div class="cards">${U.filter(u=>!u.free||g.ru).map(u=>{const l=UV[u.id],mx=l>=u.max,lk=u.req&&!u.req(),c=u.c[l];
+ const cash=wallet(),run=!!(g&&g.ru),eq=eqList(),UV=UU(),full=eq.length>=SLOTS,own=id=>run?eq.includes(id):!!(P.own&&P.own[id]);
+ const slots=`<h3><span>SATELLITE · ${eq.length}/${SLOTS} SLOTS</span><span style="color:#ffd34d">$${cash}</span></h3>
+ <p class="note">${run?'Modules bought now ride along for this run only. Tap a slot to free it.':'Buy a module once, then choose which four to fly. Tap a slot to unequip.'}</p>
+ <div class="slots">${Array.from({length:SLOTS},(_,i)=>{const m=MODS.find(x=>x.id===eq[i]);return m?`<button class="slot on" data-uneq="${m.id}"><b>${m.k}</b><small>${m.n}</small></button>`:`<div class="slot"><b>·</b><small>Empty slot</small></div>`}).join('')}</div>`;
+ const mods=`<h3><span>MODULES</span></h3><div class="cards">${MODS.map(m=>{const e=eq.includes(m.id),o=own(m.id),pr=mPrice(m.c);
+  const btn=e?`<button class="btn alt" data-uneq="${m.id}">EQUIPPED</button>`:o?`<button class="btn" data-eq="${m.id}" ${full?'disabled':''}>${full?'SLOTS FULL':'EQUIP'}</button>`:`<button class="btn" data-buy="${m.id}" ${cash<pr||(run&&full)?'disabled':''}>${run&&full?'SLOTS FULL':'$'+pr}</button>`;
+  return `<div class="card${e?' eq':''}"><b><span class="mk">${m.k}</span> ${m.n}</b><small>${m.d}</small>${btn}</div>`}).join('')}</div>`;
+ const net=`<h3><span>NETWORK${run?' · THIS RUN':''}</span></h3><div class="cards">${U.filter(u=>!u.free||run).map(u=>{const l=UV[u.id],mx=l>=u.max,lk=u.req&&!u.req(),c=u.id==='stations'?mPrice(u.c[l]||0):u.c[l];
   return `<div class="card"><b>${u.n}</b><div class="pips">${Array.from({length:u.max},(_,i)=>`<i class="${i<l?'f':''}"></i>`).join('')}</div><small>${u.d()}</small>
   <button class="btn" data-buy="${u.id}" ${mx||lk||cash<c?'disabled':''}>${mx?'MAXED':lk?u.rq:'$'+c}</button></div>`}).join('')}</div>`;
+ return slots+mods+net;
 }
+function reShop(){const y=OV.scrollTop;if(g.state==='brief')brief(g.pick);else shop(g.shopCtx);OV.scrollTop=y}
+function equip(id,on){const run=!!(g&&g.ru),L=run?g.req:(P.eq=P.eq||[]);
+ if(on){if(L.length>=SLOTS||L.includes(id))return;L.push(id)}else{const i=L.indexOf(id);if(i<0)return;L.splice(i,1)}
+ if(!run)save();tone('square',on?880:440,on?1320:330,.06,.025);reShop()}
 function shop(ctx){
  g.shopCtx=ctx;
- if(ctx==='menu'){show(`<h2>HANGAR</h2><p>Upgrades stay with your satellite for every mission. Credits: <span style="color:#ffd34d">$${P.bank}</span></p>${cardsHTML()}<div class="row"><button class="btn alt" data-a="menu">BACK</button></div>`);return}
+ if(ctx==='menu'){show(`<h2>HANGAR</h2><p>Your satellite has ${SLOTS} module slots. Modules you buy are yours for every mission; you choose which ${SLOTS} to fly. Missions pay credits worth 30% of your points.</p>${cardsHTML()}<div class="row stick"><button class="btn alt" data-a="hback">BACK</button></div>`);return}
  const o=g.os;
  show(`<h2>ORBIT ${g.orbit}${g.cfg.ops?'':' OF '+g.cfg.orb} COMPLETE</h2>
- ${g.cfg.ops?`<p>Svalbard pass done, everything it took down is paid. Strikes ${g.strikes} of 3. The next orbit gets harder and faster: more pop-ups and shorter disaster deadlines. Upgrades bought here last for this run only.</p>`:''}
+ ${g.cfg.ops?`<p>Svalbard pass done, everything it took down is paid. Strikes ${g.strikes} of 3. The next orbit gets harder and faster: more pop-ups and shorter disaster deadlines. </p>`:''}
  <div class="stats"><div>Imaged<span>${o.img}</span></div><div>Delivered<span>${o.dl}</span></div><div>Points<span>${g.score}</span></div><div>Data on board<span>${Math.ceil(used(allImgs()))}</span></div></div>
  ${ordersHTML()}
- <h3><span>${g.ru?'RUN UPGRADES':'HANGAR'}</span><span style="color:#ffd34d">$${wallet()}</span></h3>${cardsHTML()}
+ ${cardsHTML()}
  <div class="row stick"><button class="btn" data-a="next">LAUNCH ORBIT ${g.orbit+1}</button></div>`);
 }
 function buy(id){
- const UV=UU(),u=U.find(x=>x.id===id),l=UV[id],c=u.c[l];
+ const run=!!(g&&g.ru),m=MODS.find(x=>x.id===id);
+ if(m){const pr=mPrice(m.c);if(wallet()<pr)return;
+  if(run){if(g.req.length>=SLOTS)return;g.cr-=pr;g.req.push(id)}
+  else{if(P.own[id])return;P.bank-=pr;P.own[id]=true;if((P.eq=P.eq||[]).length<SLOTS)P.eq.push(id);save()}
+  coin();reShop();return}
+ const UV=UU(),u=U.find(x=>x.id===id),l=UV[id],c=id==='stations'?mPrice(u.c[l]||0):u.c[l];
  if(l>=u.max||(u.req&&!u.req())||wallet()<c)return;
- if(g.ru){g.cr-=c;g.ru[id]++}else{P.bank-=c;P.u[id]++;save()}
+ if(run){g.cr-=c;g.ru[id]++}else{P.bank-=c;P.u[id]++;save()}
  if(id==='sats')addSat();
- if(id==='stations')g.st.push({...STP[l]});
- coin();const y=OV.scrollTop;shop(g.shopCtx);OV.scrollTop=y;
+ if(id==='stations'&&g.state!=='menu'&&g.state!=='brief')g.st.push({...STP[l]});
+ coin();reShop();
 }
 function missionEnd(){
  inp.a=inp.b=false;pa=pb=false;g.sel=false;
@@ -1038,7 +1094,7 @@ function missionEnd(){
  show(`<h2>${ok?'MISSION COMPLETE':'MISSION FAILED'}</h2>
  <div class="big">${starStr(st)}</div>
  ${left.length?`<p>Final downlink: ${left.length} image${left.length>1?'s':''} still on board came down after the last orbit, +${fin} (no fresh bonus).</p>`:''}
- <p>${ok?(m.boss?'The flood map is out and rescue teams have coordinates. Act 1 complete. ':'')+(st>prev?'New best for '+m.n+'.':m.n+' done.'):'Not every order reached the ground. Credits you earned are kept: upgrade and try again.'} Score ${g.score}, ${g.units} units imaged.</p>
+ <p>${ok?(m.boss?'The flood map is out and rescue teams have coordinates. Act 1 complete. ':'')+(st>prev?'New best for '+m.n+'.':m.n+' done.'):'Not every order reached the ground. Credits you earned are kept: buy a module in the hangar and try again.'} Score ${g.score}, ${g.units} units imaged.</p>
  ${ordersHTML()}
  <p>Rank: ${rank()} · $${P.bank}</p>
  <div id="hsbox"></div>
@@ -1077,15 +1133,18 @@ function gallery(){
 }
 const launch=m=>{newMission(m);hide()}, nextOrbit=()=>{g.orbit++;startOrbit();g.state='play';hide()};
 OV.addEventListener('click',e=>{
- const b=e.target.closest('[data-a],[data-buy]');if(!b)return;au();
+ const b=e.target.closest('[data-a],[data-buy],[data-eq],[data-uneq]');if(!b)return;au();
  if(b.dataset.buy)return buy(b.dataset.buy);
+ if(b.dataset.eq)return equip(b.dataset.eq,true);
+ if(b.dataset.uneq)return equip(b.dataset.uneq,false);
  const a=b.dataset.a;
  if(a==='brief')brief(MIS.find(m=>m.id===+b.dataset.m));
  else if(a==='launch')launch(g.pick);
  else if(a==='retry')launch(g.cfg);
  else if(a==='free')launch(FREE);
  else if(a==='menu'){g.state='menu';menu()}
- else if(a==='hangar')shop('menu');
+ else if(a==='hangar'){g.hb=g.state==='brief'?g.pick:null;g.state='menu';shop('menu')}
+ else if(a==='hback'){if(g.hb){const m=g.hb;g.hb=null;brief(m)}else menu()}
  else if(a==='daily')dailyBrief();
  else if(a==='dgo')dailyGo();
  else if(a==='dshare')dShare(b);
@@ -1093,11 +1152,11 @@ OV.addEventListener('click',e=>{
  else if(a==='hs')hsScreen(+b.dataset.m);
  else if(a==='about')show(`<h2>ABOUT</h2>
  <p>Chirp Command is a game about synthetic aperture radar: satellites that fire microwave chirps at Earth and turn the echoes into images, day or night, through cloud and smoke.</p>
- <p>The core ideas are real: incidence angle, spotlight versus stripmap, longer dwell for sharper images, backscatter (dark water, bright cities), change detection that needs the same geometry, tip and cue, and the downlink bottleneck. The numbers are simplified for gameplay: an orbit takes two minutes, there is no real power needle, and the angle windows are invented.</p>
- <p>Built in an afternoon by Philipp with Claude, November 2026. Found a bug, or something that bothers you as a radar person? Tell Philipp.</p>
+ <p>The core ideas are real: incidence angle, spotlight versus stripmap, longer dwell for sharper images, backscatter (dark water, bright cities), change detection that needs the same geometry, tip and cue, and the downlink bottleneck. The four module slots stand for a real satellite's power and mass budget: you can't carry everything. The numbers are simplified for gameplay: an orbit takes two minutes, there is no real power needle, and the angle windows are invented.</p>
+ <p>Built by Philipp with Claude, November and December 2026. Found a bug, or something that bothers you as a radar person? Tell Philipp.</p>
  <p>Daily Orbit: one shared world per day (it changes at midnight UTC), one ranked run each, and a result you can share.</p>
- <p>Highscores are public and show only the three letters you choose.</p>
- <p>Music: the title and Operations theme is Ievan polkka, a traditional Finnish polka tune, arranged here as a chiptune and speeding up as Operations gets harder. The mission and Landfall themes are original. M turns music on or off.</p>
+ <p>${hsOn()?'Highscores go to a public online leaderboard and show only the three letters you choose.':'Here, highscores are kept on this device. On the website version they go to a public online leaderboard.'}</p>
+ <p>Music: the title and Operations theme is Ievan polkka, a traditional Finnish polka tune, arranged here as a chiptune that speeds up as Operations and Daily Orbit get faster. The mission and Landfall themes are original. M turns music on or off.</p>
  <div class="row"><button class="btn alt" data-a="menu">BACK</button></div>`);
  else if(a==='galback'){if(g.galBack==='pause')pause();else menu()}
  else if(a==='next')nextOrbit();
