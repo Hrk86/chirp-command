@@ -193,7 +193,8 @@ kbd{font:12px "Chakra Petch",sans-serif;background:#0b2b35;border:1px solid #2c5
     </div>
     <div>
       <h2>Keys</h2>
-      <p><kbd>←</kbd> <kbd>→</kbd> steer, <kbd>↑</kbd> <kbd>↓</kbd> gain, <kbd>X</kbd> or <kbd>Space</kbd> A, <kbd>Z</kbd> B, <kbd>Tab</kbd> select (orders), <kbd>Enter</kbd> start, <kbd>M</kbd> music on or off.</p>
+      <p><b>Mouse:</b> point to aim, left click is A, right click is B (drag up or down while holding it to ride the gain), the wheel also sets the gain.</p>
+      <p><b>Keys:</b> <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> steer (tap to nudge, hold to sweep), <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd> gain, <kbd>Space</kbd> A, <kbd>Shift</kbd> B, <kbd>Tab</kbd> orders, <kbd>Esc</kbd> pause and back, <kbd>M</kbd> music, <kbd>F</kbd> full screen. Emulator keys work too: <kbd>X</kbd> A, <kbd>Z</kbd> B.</p>
       <p>On a phone, tap the screen to aim and drag up or down during a sweep to ride the gain. Images only pay once they reach a ground station. Progress, credits and modules are saved on this device; highscores also go to the online leaderboard when it is reachable.</p>
     </div>
   </section>
@@ -326,7 +327,7 @@ const PLAN={1:['1 AIM TILL INC IS GREEN','2 HOLD A, LET GO IN GREEN','3 KEEP BEA
  5:['1 B FIRST: SWEEP THE SEA','2 GAIN HIGH: ? CONTACTS','3 THEN A ON EACH ?'],
  6:['1 SAVE RADAR TIME','2 POP-UP! DROP EVERYTHING','3 A: TRACK IT AS IT MOVES'],
  7:['1 ORBIT 1: A ON DISTRICTS','2 STORM: B. ORBIT 2: SOS','3 ORBIT 3: SAME ANGLES']};
-const planHTML=id=>PLAN[id]?`<div class="plan">${PLAN[id].map(l=>`<div>${l.replace(/\bA\b/g,'<span class="ka">A</span>').replace(/\bB\b/g,'<span class="kb">B</span>')}</div>`).join('')}<small>Images pay out when they reach a ground station.</small></div>`:'';
+const planHTML=id=>PLAN[id]?`<div class="plan">${PLAN[id].map(l=>`<div>${l.replace(/\bA\b/g,'<span class="ka">A</span>').replace(/\bB\b/g,'<span class="kb">B</span>')}</div>`).join('')}<small>Images pay out when they reach a ground station.${matchMedia('(hover:hover) and (pointer:fine)').matches?' Mouse: point to aim, left click A, right click B. Keys: Space A, Shift B, arrows or WASD.':''}</small></div>`:'';
 /* play-not-read tutorials: shown on a mission's first play, one prompt at a time */
 const near=(f,r)=>g.targets.some(t=>f(t)&&Math.abs(wd(t.x-satX(me())))<r);
 const TUT={
@@ -827,7 +828,8 @@ function popS(t,c,dy0){g.pops.push({x:128,y:SY-12+dy0,t:0,txt:t,c,world:false})}
 
 function update(dt,rdt=dt){
  g.t+=dt;if(g.t>=OT){g.t=OT;stopStrip();endOrbit();return}
- if(!g.strip){const sp=g.dw?40:50;if(inp.left)g.aim-=sp*dt;if(inp.right)g.aim+=sp*dt;g.aim=clamp(g.aim,-50,50)}
+ g.aimH=(inp.left||inp.right)?(g.aimH||0)+rdt:0;
+ if(!g.strip){const sp=(g.dw?40:50)*Math.min(1,.28+g.aimH*1.8);if(inp.left)g.aim-=sp*dt;if(inp.right)g.aim+=sp*dt;g.aim=clamp(g.aim,-50,50)}
  if(inp.up||inp.down){if(!g.cfg.B){if(!(g.msgT>0))say('GAIN IS FOR STRIP (MISSION 2)')}else{g.gain+=(inp.up?55:-55)*dt;g.gainShow=1.8}}
  if(g.strip)g.gain+=7*Math.sin(g.tick*1.1)*dt;
  g.gain=clamp(g.gain,0,100);g.gainShow=(g.gainShow||0)-dt;
@@ -1282,7 +1284,7 @@ function navMove(d){
 }
 function navAct(){const el=document.activeElement;if(!el||!OV.contains(el)){navMove(1);return}
  if(el.tagName==='INPUT'){const f=el.closest('form');if(f)f.requestSubmit();return}el.click()}
-function navBack(){const b=OV.querySelector('[data-a=galback],[data-a=resume],[data-a=menu]');if(b)b.click()}
+function navBack(){const b=OV.querySelector('[data-a=galback],[data-a=fmback],[data-a=hback],[data-a=resume],[data-a=menu]');if(b)b.click()}
 function press(k,v){if(v&&g.state==='title'){titleTap(null);return}
  if(v&&ovOn()&&g.state!=='play'){if(k==='up'||k==='left')return navMove(-1);if(k==='down'||k==='right')return navMove(1);if(k==='a')return navAct();if(k==='b')return navBack()}if(k in inp)inp[k]=v;else if(v)action(k)}
 /* touch: real touch events with preventDefault, so a long hold is never turned into a system long-press that cancels it */
@@ -1299,22 +1301,28 @@ document.querySelectorAll('[data-k]').forEach(b=>{
  b.addEventListener('pointercancel',e=>{if(e.pointerType==='touch')return;cancel()});
  b.addEventListener('contextmenu',e=>e.preventDefault());
 });
-let cp=false,lastY=null;
+let lastY=null,mb=-1,lastMY=null;
 const aimTo=e=>{if(g.state!=='play')return;const r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*256-128,y=(e.clientY-r.top)/r.height*224;
  if(g.strip){if(lastY!==null)g.gain=clamp(g.gain-(y-lastY)*1.0,0,100);lastY=y;return}lastY=y;g.aim=clamp(deg(Math.atan(x/(H+dy(x)))),-50,50)};
 C.addEventListener('touchstart',e=>{e.preventDefault();if(g.state==='title'){const t0=e.changedTouches[0];const r=C.getBoundingClientRect();titleTap((t0.clientX-r.left)/r.width*256,(t0.clientY-r.top)/r.height*224);return}au();lastY=null;aimTo(e.targetTouches[0]||e.changedTouches[0])},{passive:false});
 C.addEventListener('touchmove',e=>{e.preventDefault();aimTo(e.targetTouches[0]||e.changedTouches[0])},{passive:false});
-C.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;if(g.state==='title'){const r=C.getBoundingClientRect();titleTap((e.clientX-r.left)/r.width*256,(e.clientY-r.top)/r.height*224);return}au();cp=true;lastY=null;try{C.setPointerCapture(e.pointerId)}catch(_){}aimTo(e)});
-C.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&cp)aimTo(e)});
-['pointerup','pointercancel'].forEach(n=>C.addEventListener(n,()=>cp=false));
+const mAim=e=>{const r=C.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*256-128;g.aim=clamp(deg(Math.atan(x/(H+dy(x)))),-50,50)};
+C.addEventListener('pointerdown',e=>{if(e.pointerType==='touch')return;if(g.state==='title'){const r=C.getBoundingClientRect();titleTap((e.clientX-r.left)/r.width*256,(e.clientY-r.top)/r.height*224);return}au();if(g.state!=='play')return;e.preventDefault();try{C.setPointerCapture(e.pointerId)}catch(_){}
+ if(e.button===2){mb=2;lastMY=null;inp.b=true}else if(e.button===0){mb=0;if(!g.strip)mAim(e);inp.a=true}});
+C.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||g.state!=='play')return;
+ if(g.strip){if(mb===2){const r=C.getBoundingClientRect(),y=(e.clientY-r.top)/r.height*224;if(lastMY!==null)g.gain=clamp(g.gain-(y-lastMY),0,100);lastMY=y}return}
+ if(!g.dw||mb===0||e.movementX)mAim(e)});
+['pointerup','pointercancel'].forEach(n=>C.addEventListener(n,e=>{if(e.pointerType==='touch')return;if(mb===2)inp.b=false;else if(mb===0)inp.a=false;mb=-1}));
+C.addEventListener('wheel',e=>{if(g.state!=='play')return;e.preventDefault();g.gain=clamp(g.gain-Math.sign(e.deltaY)*4,0,100);g.gainShow=1.2},{passive:false});
 C.addEventListener('contextmenu',e=>e.preventDefault());
-const KM={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'a',x:'a',X:'a',k:'a',K:'a',z:'b',Z:'b',j:'b',J:'b'};
-const KA={Tab:'select',Shift:'select',Enter:'start',Escape:'start'};
-addEventListener('keydown',e=>{if((e.key==='f'||e.key==='F')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){setFS(!fsOn());e.preventDefault();return}if(g.state!=='title')au();if((e.key==='m'||e.key==='M')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){au();togMus();if(g.state==='title'&&P.mus)g.titleOn=true;e.preventDefault();return}if(g.state==='title'&&!e.repeat){titleTap(null);e.preventDefault();return}
+const KM={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',A:'left',d:'right',D:'right',w:'up',W:'up',s:'down',S:'down',' ':'a',x:'a',X:'a',k:'a',K:'a',Shift:'b',z:'b',Z:'b',j:'b',J:'b'};
+const KA={Tab:'select',q:'select',Q:'select',Enter:'start',p:'start',P:'start',Escape:'start'};
+addEventListener('keydown',e=>{if(document.activeElement&&document.activeElement.tagName==='INPUT')return;if((e.key==='f'||e.key==='F')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){setFS(!fsOn());e.preventDefault();return}if(g.state!=='title')au();if((e.key==='m'||e.key==='M')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){au();togMus();if(g.state==='title'&&P.mus)g.titleOn=true;e.preventDefault();return}if(g.state==='title'&&!e.repeat){titleTap(null);e.preventDefault();return}
  if(ovOn()&&g.state!=='play'&&document.activeElement&&document.activeElement.tagName!=='INPUT'){
-  const nv={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];
+  const nv={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1,w:-1,a:-1,s:1,d:1}[e.key];
   if(nv){navMove(nv);e.preventDefault();return}
-  if('xXkK'.includes(e.key)&&e.key.length===1){navAct();e.preventDefault();return}
+  if(' xXkK'.includes(e.key)&&e.key.length===1){navAct();e.preventDefault();return}
+  if(e.key==='Escape'){navBack();e.preventDefault();return}
   if('zZjJ'.includes(e.key)&&e.key.length===1){navBack();e.preventDefault();return}
  }if(KM[e.key]){if(g.state==='play'||KM[e.key]==='left'||KM[e.key]==='right'){inp[KM[e.key]]=true;e.preventDefault()}}else if(KA[e.key]&&!e.repeat){if(e.key==='Enter'&&document.activeElement&&document.activeElement.closest('#ov'))return;action(KA[e.key]);e.preventDefault()}});
 addEventListener('keyup',e=>{if(KM[e.key])inp[KM[e.key]]=false});
