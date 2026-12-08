@@ -2,14 +2,21 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Chirp Command</title>
 <meta property="og:title" content="Chirp Command">
 <meta property="og:description" content="A 16-bit radar satellite game: fire chirps at Earth, get pictures back.">
 <meta property="og:image" content="thumb.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="thumb.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chirp">
+<meta name="theme-color" content="#103b48">
 <meta name="description" content="Chirp Command: a 16-bit radar satellite game. Fire chirps at Earth, get pictures back.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
@@ -52,6 +59,31 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ss{display:flex;justify-content:center;gap:18px;margin-top:22px}
 .pill{font-size:8px;background:#8b877f;color:#f1eee8;border-radius:22px;min-height:44px;padding:0 16px;box-shadow:0 3px 0 #5d5a54;transform:rotate(-24deg)}
 button.on,button:active{translate:0 3px;box-shadow:none}
+/* full screen: the screen fills the display, controls sit beside it (landscape) or under it (portrait); keyboards hide them */
+body.fs{overflow:hidden;background:#000;height:100dvh}
+body.fs .wrap{max-width:none;padding:0;height:100dvh}
+body.fs header,body.fs .help,body.fs .brand{display:none}
+body.fs .console{height:100dvh;border-radius:0;background:#121318;box-shadow:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+body.fs .bezel{background:none;padding:0;border-radius:0}
+body.fs .screen{width:min(100vw,calc((100dvh - 250px)*256/224));border-radius:0}
+body.fs .pad{width:min(100%,520px);margin-top:6px;padding:0 16px}
+body.fs .ss{margin-top:8px}
+body.fs .dpad>*{background:#2c2c33}body.fs .ab span,body.fs .pill{opacity:.85}
+@media (orientation:landscape){
+ body.fs .console{display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:1fr auto;align-items:center;justify-items:center;gap:0}
+ body.fs .bezel{grid-column:2;grid-row:1/3}
+ body.fs .screen{width:min(calc(100vw - 2*clamp(150px,22vw,240px)),calc((100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))*256/224))}
+ body.fs .pad{display:contents}
+ body.fs .dpad{grid-column:1;grid-row:1}
+ body.fs .ab{grid-column:3;grid-row:1}
+ body.fs .ss{grid-column:3;grid-row:2;margin:0 0 14px;gap:6px}
+ body.fs .pill{padding:0 11px}
+}
+@media (hover:hover) and (pointer:fine){
+ body.fs .pad,body.fs .ss{display:none}
+ body.fs .console{display:flex}
+ body.fs .screen{width:min(100vw,calc(100dvh*256/224))}
+}
 .ov{position:absolute;inset:0;display:none;overflow:auto;background:rgba(5,9,24,.9);padding:clamp(10px,3vw,22px);font-size:14px;line-height:1.45;color:#e7eef0}
 .ov.on{display:block}
 .ov .stick{position:sticky;bottom:calc(-1*clamp(10px,3vw,22px));margin-bottom:calc(-1*clamp(10px,3vw,22px));padding:14px 0 calc(clamp(10px,3vw,22px) + env(safe-area-inset-bottom,0px));background:linear-gradient(rgba(5,9,24,0),#050918 30%);z-index:3}
@@ -149,6 +181,7 @@ kbd{font:12px "Chakra Petch",sans-serif;background:#0b2b35;border:1px solid #2c5
     <div class="ss">
       <button class="pill" data-k="select">SELECT</button>
       <button class="pill" data-k="start">START</button>
+      <button class="pill" id="fsb" aria-label="Full screen">FULL</button>
     </div>
   </div>
 
@@ -1051,8 +1084,19 @@ function minimap(){
 function show(html){OV.innerHTML=html;OV.classList.add('on');OV.scrollTop=0}
 function hide(){OV.classList.remove('on')}
 const starStr=n=>`${'★'.repeat(n)}<i>${'★'.repeat(3-n)}</i>`;
+/* full screen: the real Fullscreen API where the browser has it (Android, desktop, iPad), a full-window layout everywhere (iPhone Safari) */
+const fsApi=()=>{const d=document.documentElement;return d.requestFullscreen||d.webkitRequestFullscreen},
+ fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement,
+ isApp=()=>matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+ fsOn=()=>document.body.classList.contains('fs'),fsTxt=()=>fsOn()?'EXIT FULL SCREEN':'FULL SCREEN';
+function setFS(on,noApi){document.body.classList.toggle('fs',on);
+ if(on&&!noApi){const rq=fsApi();if(rq&&!fsEl()){try{const pr=rq.call(document.documentElement,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}}}
+ if(!on&&fsEl()){const ex=document.exitFullscreen||document.webkitExitFullscreen;try{const pr=ex&&ex.call(document);if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}}
+ const b=document.getElementById('fsb');if(b)b.textContent=on?'EXIT':'FULL';document.querySelectorAll('[data-a="fs"]').forEach(x=>x.textContent=fsTxt());
+ setTimeout(()=>window.dispatchEvent(new Event('resize')),60)}
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl()&&fsOn()&&!isApp()&&!document.body.dataset.fsCss)setFS(false,true)}));
 const musTxt=()=>`MUSIC ${P.mus!==false?'ON':'OFF'}`,togMus=()=>{P.mus=P.mus===false;save();document.querySelectorAll('[data-a="mus"]').forEach(x=>x.textContent=musTxt())};
-const toggles=(nm)=>`<button class="btn alt" data-a="snd">SOUND ${P.snd?'ON':'OFF'}</button>${nm?'':`<button class="btn alt" data-a="mus">${musTxt()}</button>`}<button class="btn alt" data-a="dmg">GREEN SCREEN ${P.dmg?'ON':'OFF'}</button>`;
+const toggles=(nm)=>`<button class="btn alt" data-a="fs">${fsTxt()}</button><button class="btn alt" data-a="snd">SOUND ${P.snd?'ON':'OFF'}</button>${nm?'':`<button class="btn alt" data-a="mus">${musTxt()}</button>`}<button class="btn alt" data-a="dmg">GREEN SCREEN ${P.dmg?'ON':'OFF'}</button>`;
 function menu(){
  if(!g||g.state!=='menu')newMission(FREE,'menu');g.state='menu';
  const nxt=MIS.find(m=>unlocked(m)&&!(P.stars[m.id]>0));
@@ -1210,6 +1254,7 @@ OV.addEventListener('click',e=>{
  else if(a==='resume'){g.state='play';hide()}
  else if(a==='endnow'){if(g.cfg.ops)opsOver();else missionEnd()}
  else if(a==='mus')togMus();
+ else if(a==='fs')setFS(!fsOn());
  else if(a==='snd'||a==='dmg'){if(a==='snd'){P.snd=!P.snd;if(P.snd)au();else{if(silEl){silEl.pause();silEl=null}try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}}}else P.dmg=!P.dmg;save();b.textContent=a==='snd'?`SOUND ${P.snd?'ON':'OFF'}`:`GREEN SCREEN ${P.dmg?'ON':'OFF'}`}
 });
 
@@ -1238,6 +1283,7 @@ function navBack(){const b=OV.querySelector('[data-a=galback],[data-a=resume],[d
 function press(k,v){if(v&&g.state==='title'){titleTap(null);return}
  if(v&&ovOn()&&g.state!=='play'){if(k==='up'||k==='left')return navMove(-1);if(k==='down'||k==='right')return navMove(1);if(k==='a')return navAct();if(k==='b')return navBack()}if(k in inp)inp[k]=v;else if(v)action(k)}
 /* touch: real touch events with preventDefault, so a long hold is never turned into a system long-press that cancels it */
+document.getElementById('fsb').addEventListener('click',e=>{e.preventDefault();au();setFS(!fsOn())});
 document.querySelectorAll('[data-k]').forEach(b=>{
  const k=b.dataset.k,down=()=>{au();b.classList.add('on');press(k,true)},up=()=>{b.classList.remove('on');if(k in inp)inp[k]=false};
  b.addEventListener('touchstart',e=>{e.preventDefault();down()},{passive:false});
@@ -1261,7 +1307,7 @@ C.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'&&cp)aimTo(e)});
 C.addEventListener('contextmenu',e=>e.preventDefault());
 const KM={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',' ':'a',x:'a',X:'a',k:'a',K:'a',z:'b',Z:'b',j:'b',J:'b'};
 const KA={Tab:'select',Shift:'select',Enter:'start',Escape:'start'};
-addEventListener('keydown',e=>{if(g.state!=='title')au();if((e.key==='m'||e.key==='M')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){au();togMus();if(g.state==='title'&&P.mus)g.titleOn=true;e.preventDefault();return}if(g.state==='title'&&!e.repeat){titleTap(null);e.preventDefault();return}
+addEventListener('keydown',e=>{if((e.key==='f'||e.key==='F')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){setFS(!fsOn());e.preventDefault();return}if(g.state!=='title')au();if((e.key==='m'||e.key==='M')&&!(document.activeElement&&document.activeElement.tagName==='INPUT')){au();togMus();if(g.state==='title'&&P.mus)g.titleOn=true;e.preventDefault();return}if(g.state==='title'&&!e.repeat){titleTap(null);e.preventDefault();return}
  if(ovOn()&&g.state!=='play'&&document.activeElement&&document.activeElement.tagName!=='INPUT'){
   const nv={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];
   if(nv){navMove(nv);e.preventDefault();return}
@@ -1391,7 +1437,9 @@ function loop(now){
  if(live)update(dt*(g.tempo||1),dt);else if(g.state==='menu'||g.state==='brief'||g.state==='title')g.t=(g.t+dt)%OT;
  musWant();draw();requestAnimationFrame(loop);
 }
-addEventListener('touchend',()=>au(),{passive:true});addEventListener('click',()=>au(),{passive:true});
+addEventListener('touchend',()=>au(),{passive:true});
+if(isApp()||/[?&]fs=1/.test(location.search)){document.body.dataset.fsCss=isApp()?'':'1';setFS(true,true);
+ if(!isApp()&&fsApi()){const go=()=>{removeEventListener('pointerup',go,true);removeEventListener('keyup',go,true);if(fsOn()&&!fsEl()){try{const pr=fsApi().call(document.documentElement,{navigationUI:'hide'});if(pr&&pr.catch)pr.catch(()=>{})}catch(e){}}};addEventListener('pointerup',go,true);addEventListener('keyup',go,true)}}addEventListener('click',()=>au(),{passive:true});
 try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}
 title();
 if(document.fonts&&document.fonts.load)document.fonts.load('8px "Press Start 2P"').catch(()=>{});
