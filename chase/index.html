@@ -270,6 +270,9 @@ h1{margin:0;font:900 clamp(68px,24vw,132px)/.8 var(--display);letter-spacing:-.0
 #chirpBtn b{display:block;margin-top:14px}
 #chirpBtn small{display:block;margin-top:6px;font:500 10px var(--mono);letter-spacing:.06em;color:var(--dim);text-transform:none}
 #chirpBtn.on{background:var(--chirp);color:#0b0f16} #chirpBtn.on small{color:#0b0f16}
+#tagBtn{position:absolute;right:max(calc(12px + env(safe-area-inset-right)),calc(50% - 348px));bottom:calc(206px + env(safe-area-inset-bottom));width:132px;height:46px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;justify-content:space-between;pointer-events:auto;touch-action:none;border:1.5px solid var(--bogey);border-radius:8px;background:rgba(40,6,14,.82);color:var(--bogey);font:900 22px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;animation:want .7s ease-in-out infinite}
+#tagBtn[hidden]{display:none}
+#tagBtn small{font:600 11px/1 var(--mono);letter-spacing:.06em;color:#ffc2cf}
 #chirpBtn.dead{opacity:.5;filter:saturate(.3)} #chirpBtn.dead b{text-decoration:line-through}
 #chirpBtn.jam{border-color:var(--bogey)} #chirpBtn.jam small{color:var(--bogey)} #chirpBtn.jam .gauge{animation:blink .18s steps(2) infinite}
 /* imaging modes: the icon is the shape of the footprint, the colour is the colour of the markers that want it */
@@ -307,6 +310,7 @@ h1{margin:0;font:900 clamp(68px,24vw,132px)/.8 var(--display);letter-spacing:-.0
   <div id="hint"></div>
   <div id="rear" hidden><b>Stalker behind</b><span id="rearTxt"></span></div>
   <div id="focus" hidden><b>Focus</b><span><i id="focusFill"></i></span></div>
+  <button id="tagBtn" hidden aria-label="Tag the bogey: start the approach"><b>Tag</b><small></small></button>
   <div class="deck">
     <div id="pad">Drag to steer</div>
     <div id="modeSw" hidden><button data-m="scan" aria-label="Scan mode: wide, takes everything in it"><i></i>Scan</button><button data-m="spot" aria-label="Spot mode: stare at one target"><i></i>Spot</button><button data-m="strip" class="on" aria-label="Strip mode: the standard pass"><i></i>Strip</button></div>

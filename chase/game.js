@@ -208,6 +208,7 @@ function updateHud(dt) {
   if (cache.danger !== danger) { cache.danger = danger; UI.gapbox.classList.toggle('danger', danger); }
   const Z = CC.ZONE, zk = (Z.a0 * 100 | 0) + '|' + (Z.a1 * 100 | 0) + '|' + (Z.b0 * 100 | 0) + '|' + (Z.b1 * 100 | 0);
   if (cache.zk !== zk) { cache.zk = zk; const st = UI.chirpBtn.style, pc = v => clamp(v * 100, 0, 100).toFixed(0) + '%'; st.setProperty('--a0', pc(Z.a0)); st.setProperty('--a1', pc(Z.a1)); st.setProperty('--b0', pc(Z.b0)); st.setProperty('--b1', pc(Z.b1)); }
+  { const tg = G.inRange && G.mode === 'run' ? Math.ceil(G.rangeT) : 0; if (cache.tg !== tg) { cache.tg = tg; UI.tagBtn.hidden = !tg; if (tg) UI.tagBtn.lastElementChild.textContent = tg + ' s'; } }
   const mk = G.im + '|' + G.want + '|' + (G.jammed ? 2 : G.jamOn ? 1 : 0);
   if (cache.mk !== mk) { cache.mk = mk; for (const b of UI.modeSw.children) { b.classList.toggle('on', b.dataset.m === G.im); b.classList.toggle('want', b.dataset.m === G.want && G.want !== G.im); } UI.chirpBtn.classList.toggle('jam', G.jamOn || G.jammed); UI.chirpBtn.classList.toggle('dead', G.jammed); { const fx = $('fx'); fx.classList.toggle('jam', G.jammed); } UI.chirpSub.textContent = G.jammed ? 'radar down' : G.jamOn ? 'jammed' : G.im === 'spot' ? 'hold on the target' : 'hold \u00b7 release in green'; }
   const ch = G.charge.toFixed(3), cOn = G.charging || (G.mode === 'final' && IN.chirp);
@@ -220,7 +221,7 @@ function updateHud(dt) {
     UI.bracket.style.transform = 'translate(' + p.x.toFixed(1) + 'px,' + p.y.toFixed(1) + 'px)';
     UI.bracket.style.setProperty('--sz', clamp(3000 / Math.max(20, G.gap), 24, 96).toFixed(0) + 'px');
     UI.bracket.style.setProperty('--p', (G.dwell / dwellNeed()).toFixed(3));
-    setText(UI.bracketTxt, 'br', G.mode === 'final' ? 'HOLD CHIRP' : 'BOGEY');
+    setText(UI.bracketTxt, 'br', G.mode === 'final' ? 'HOLD CHIRP' : G.inRange ? 'IN RANGE' : 'BOGEY');
   }
   if (cache.brShow !== show) { cache.brShow = show; UI.bracket.style.display = show ? '' : 'none'; }
   // the stalker behind you
@@ -350,7 +351,7 @@ function startRun() {
   CC.seed = RUN.kind === 'daily' ? daySeed(today()) : mis ? 500 + RUN.mi * 101 : 0;
   CC.levelHook = mis ? (n, base) => { const lv = mis.level(n, base); lv.intro = ''; return lv; } : null;
   resetRun(); showModes(false); G.bm = beamDims('strip'); gfx.setBeam(G.bm, CC.MODE.strip.color); G.rand = rng(4471 + CC.seed); G.kind = RUN.kind; G.mis = mis; G.mi = RUN.mi; G.outcome = ''; G.day = today(); G.next = null; G.goalN = 0; G.goalOf = 1;
-  G.finK = 0; G.finT = 0; $('finale').hidden = true;
+  G.finK = 0; G.finT = 0; $('finale').hidden = true; G.inRange = false; G.rangeT = 0; G.sights = 0; G.letGo = 0; G.rangeTold = false;
   G.mode = 'count'; G.burnedUp = false; G.flashed = false; G.burnT = 0; G.failWhy = ''; G.keys0 = CC.ownedKeys(store); G.feat0 = CC.openNow(store); G.shop = CC.has(store, 'shop');
   if (CC.lend) G.wing = CC.lend;
   /* The first flights run slow. The first mission also stops the clock at each step until you have done it. */
@@ -547,6 +548,7 @@ const FEE = { big: .3, small: .1 };
 /* The end of a satellite that took one hit too many: attitude control goes, it drops into the air and burns. The run is over. The insurer replaces the airframe, less an excess. */
 function burnUp(k) {
   if (G.mode !== 'run' && G.mode !== 'final') return;
+  G.inRange = false;
   G.mode = 'burn'; G.burnT = 0; G.burnedUp = true; G.focusOn = false; G.teach = null; G.guide = null; guideSay(''); G.charging = false; G.charge = 0; G.surge = 0; IN.chirp = IN.left = IN.right = false; hint('', '');
   toast('Loss of vehicle', (k && CC.DMG[k] ? CC.DMG[k].name + ' took a hit it had nothing left for. ' : 'Attitude control is gone. ') + 'It is coming down.', 'bad mid', 3.4); SND.duck(false); SND.reentry();
 }
@@ -697,6 +699,14 @@ function missRing(g) {
   if (g.small) { toast('Missed the station', 'A small dish, a narrow beam. The next one is not far.', '', 1.2); return; }
   if (G.board.length) { const n = G.board.length; if (CC.L.has.recorder) toast('Missed the ring', 'The recorder kept ' + n + (n > 1 ? ' images.' : ' image.'), 'cool', 1.4); else { G.inv.lost += n; G.board = []; G.ringLost++; toast('Missed the ring', n + (n > 1 ? ' images' : ' image') + ' lost.', 'bad', 1.4); } SND.miss(); }
 }
+/* Tagging is a choice, and not one the first missions offer. Until the mission that teaches it, getting close is a sighting and the bogey leaves.
+   From then on, being in range puts a TAG button on the screen for a few seconds: take it and the duel starts; leave it and nothing is lost. */
+const TAG_I = CC.MISSIONS.findIndex(m => m.name === 'Tag');
+const canTag = () => G.mis ? G.mi >= TAG_I : CC.has(store, 'tag');
+function tagGo() {
+  if (G.mode !== 'run' || !G.inRange || G.paused) return;
+  G.inRange = false; G.mode = 'final'; G.dwell = 0; G.finalT = 0; G.charging = false; G.charge = 0; G.spotTgt = null; G.spotT = 0; toast('On its tail', 'Sit behind it and hold CHIRP.', 'good big', 1.6); SND.go();
+}
 const dwellNeed = () => K.DWELL * (G.shellOff ? 1.3 : 1);   // without its shell there is less of it to hold a beam on
 /* The long chase. This bogey has read the report on the last one, and every tag gets an answer you can see:
    after the first, a jammer (your radar is down for a few seconds at a time); on every approach after that, darts fired back down your own lane;
@@ -747,7 +757,7 @@ function finaleSay(n) {
   el.firstElementChild.textContent = say[0]; el.lastElementChild.textContent = say[1]; el.hidden = false; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); if (n === 2) SND.warn();
 }
 function endRun(outcome) {
-  $('finale').hidden = true;
+  $('finale').hidden = true; G.inRange = false;
   G.jammed = false; $('fx').classList.remove('jam'); if (G.trk) G.trk.darts.length = 0;
   const burned = outcome === 'burn'; outcome = outcome === 'won' || outcome === 'time' ? outcome : 'lost'; G.outcome = outcome; G.burnedUp = burned; G.focusOn = false; G.teach = null; SND.duck(false);
   G.mode = 'fail'; G.endT = burned ? 1.2 : 0; G.shown = false; G.charging = false; G.charge = 0; hint('', '');
@@ -943,12 +953,20 @@ function sim(dt) {
     G.gap = lerp(G.gap, K.FINAL_GAP - 4, Math.min(1, dt * 2)); G.finalT += dt;
     if (G.finalT > 7) { G.mode = 'run'; final = false; G.bburn = .7; G.dwell = 0; toast('It slipped away', '', 'bad', 1.2); }
   } else {
+    if (G.inRange) {   // in range, and the choice is yours: it sits there while you keep imaging, until you go for it or the moment passes
+      G.gap = lerp(G.gap, K.FINAL_GAP - 4, Math.min(1, dt * 2)); G.rangeT -= dt;
+      if (G.rangeT <= 0) { G.inRange = false; G.bburn = .7; G.letGo = (G.letGo || 0) + 1; if (G.letGo <= 1) toast('It opened the gap', 'You let it go. It will come back into range.', 'cool', 1.8); }   // said once: after that it just leaves
+    } else
     { const dg = (vb - G.v) * dt; G.gap += G.jammed && dg > 0 ? dg * .4 : dg; }   // a jammer eats its power: it holds its lead while it jams, it does not build one
     const arcAt = s => !!CC.arc && CC.targets.some(t => !t.state && (t.vent || t.type === 'town') && t.s - s > -70 && t.s - s < 440);   // nothing is dropped where a stare has to be flown
     if (lv.shed) { G.shed -= dt; if (G.shed <= 0) { if (G.gap > 90 && G.bburn <= 0 && !arcAt(G.s + G.gap)) shedDebris(); else G.shed = .4; } }
     /* The tag can wait; the mountain cannot. With the volcano or the town coming up there is no tag phase, or a long burn off the vent would put the bogey in range just as the town goes by underneath. */
     const arcSoon = !!CC.arc && (G.t < CC.arc.hold || CC.targets.some(t => !t.state && (t.vent || t.quiet || t.type === 'town' || (t.event && t.type === 'volcano')) && t.s - G.s > -40 && t.s - G.s < 1500));
-    if (G.gap <= K.FINAL_GAP && G.bburn <= 0) { if (arcSoon) G.gap = Math.max(G.gap, K.FINAL_GAP - 4); else { G.mode = 'final'; final = true; G.dwell = 0; G.finalT = 0; G.charging = false; G.charge = 0; toast('In range', 'Sit behind it and hold CHIRP.', 'good big', 1.6); SND.go(); } }
+    if (G.gap <= K.FINAL_GAP && G.bburn <= 0 && !G.inRange) {
+      if (arcSoon) G.gap = Math.max(G.gap, K.FINAL_GAP - 4);
+      else if (!canTag()) { G.sights = (G.sights || 0) + 1; const pts = 400 * G.leg * G.pm; G.score += pts; G.bburn = .8;   // before the story gets to tagging, close is as close as it goes: you saw it, and it leaves
+        if (G.sights === 1) toast('Sighting', '+' + fmtScore(pts) + ' \u00b7 Close enough to see it. It opened the gap again.', 'good', 2.4); else toast('Sighting ' + G.sights, '+' + fmtScore(pts), 'good', 1); SND.go(); }
+      else { G.inRange = true; G.rangeT = 6; if (!G.rangeTold) { G.rangeTold = true; toast('In range', 'Tap TAG to go for it, or keep imaging.', 'good big', 2.4); } else toast('In range', '', 'good', .9); SND.go(); } }
   }
 
   // hostiles arrive at set points of the orbit
@@ -1112,6 +1130,7 @@ function bindInput() {
     else if (e.code === 'KeyP' || e.code === 'Escape') { if (G.mode === 'hangar') { if (e.code === 'Escape') CC.hangar.hide(); } else setPaused(!G.paused); }
     else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setMode(CC.MODES[+e.code.slice(5) - 1]);
     else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); const i = CC.MODES.indexOf(G.im), d = e.code === 'ArrowUp' || e.code === 'KeyW' ? 1 : 2; setMode(CC.MODES[(i + d) % 3]); }
+    else if (e.code === 'KeyT' || e.code === 'Enter') tagGo();
     else if (e.code === 'KeyH') openHangar();
     else if (e.code === 'Enter') { if (G.mode === 'hangar') return; if (!$('modes').hidden) { if (CC.has(store, 'ops')) begin('ops'); } else if (G.mode === 'title' && !$('playBtn').disabled) openModes(); else if (!$('results').hidden) $('againBtn').click(); else if (G.paused) setPaused(false); }
   });
@@ -1164,7 +1183,8 @@ function start(saved) {
   if (saved && typeof saved === 'object') for (const k of SAVED) if (k in saved) store[k] = saved[k];
   store.career = Object.assign(CC.newCareer(), store.career || {}); store.career.bestOrbit = Math.max(store.career.bestOrbit, store.bestOrbit || 0);
   try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => { const o = {}; for (const k of SAVED) o[k] = store[k]; return o; }); } catch (e) {}
-  ['toast', 'hint', 'chips', 'orbit', 'score', 'board', 'lapfill', 'gapbox', 'gapkm', 'gapfill', 'chirpBtn', 'bracket', 'rear', 'rearTxt', 'focus', 'focusFill', 'goal', 'modeSw', 'dmgTag', 'lapbar', 'pop', 'guide'].forEach(k => UI[k] = $(k));
+  ['toast', 'hint', 'chips', 'orbit', 'score', 'board', 'lapfill', 'gapbox', 'gapkm', 'gapfill', 'chirpBtn', 'bracket', 'rear', 'rearTxt', 'focus', 'focusFill', 'goal', 'modeSw', 'dmgTag', 'lapbar', 'pop', 'guide', 'tagBtn'].forEach(k => UI[k] = $(k));
+  UI.tagBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tagGo(); });
   UI.bracketTxt = UI.bracket.querySelector('span'); UI.chirpSub = UI.chirpBtn.querySelector('small');
   $('muteBtn').textContent = store.muted ? 'Sound off' : 'Sound on'; musicLabel();
   setTimeout(() => {   // let the title paint before the planet is generated
@@ -1180,7 +1200,7 @@ function start(saved) {
       if (v0 < 5) { store.v = 5; saveStore(); } }
     bindInput(); setLoadout(); gfx.resize(); toTitle();
     const pb = $('playBtn'); pb.disabled = false; pb.textContent = 'Play'; $('hangarBtn').disabled = false;
-    if (window.__CC_TEST) { window.__cc = { G, IN, K, step, frame: gfx.frame, damage, burnUp, startRun, showResults, endRun, CC, store, openHangar, setLoadout, toTitle, begin, openModes, setMode, music, audioInit, AU, setPaused, openBrief, openFile }; step(.016); gfx.frame(); return; }
+    if (window.__CC_TEST) { window.__cc = { G, IN, K, step, frame: gfx.frame, damage, burnUp, tagGo, startRun, showResults, endRun, CC, store, openHangar, setLoadout, toTitle, begin, openModes, setMode, music, audioInit, AU, setPaused, openBrief, openFile }; step(.016); gfx.frame(); return; }
     let last = 0;
     const loop = ts => { requestAnimationFrame(loop); const raw = ts - last; last = ts; step(Math.min(.05, raw / 1000 || .016)); gfx.frame(); if (!G.paused && raw < 500) gfx.adapt(raw); };
     requestAnimationFrame(loop);
