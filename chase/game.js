@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 
 const store = CC.store = { best: 0, bestOrbit: 0, muted: false, ship: 'dart', mods: ['wheels'], livery: { foil: 'gold', accent: 'amber', name: 'CHIRP', num: '01' }, career: CC.newCareer(), scars: 0, all: false, camp: [0, 0, 0, 0, 0, 0, 0], daily: { day: '', best: 0 } };
 const FRESH = JSON.stringify(store);   // a new player's save, for starting over
-const SAVED = ['best', 'bestOrbit', 'muted', 'music', 'easy', 'file', 'cash', 'owned', 'wing', 'dmg', 'fleet', 'base', 'ship', 'mods', 'livery', 'career', 'scars', 'all', 'camp', 'daily', 'v'];
+const SAVED = ['best', 'bestOrbit', 'muted', 'music', 'easy', 'file', 'cash', 'owned', 'wing', 'dmg', 'fleet', 'base', 'ship', 'mods', 'livery', 'career', 'scars', 'all', 'camp', 'daily', 'intro', 'v'];
 function saveStore() { try { localStorage.setItem('chirpchase.v2', JSON.stringify(store)); } catch (e) {} }
 CC.saveStore = saveStore;
 
@@ -63,7 +63,7 @@ function tone(f0, f1, dur, type, vol, delay) {
 }
 function burst(vol, dur) {
   if (!AU.ctx || AU.fail) return;
-  try { const t = AU.ctx.currentTime, s = AU.ctx.createBufferSource(), g = AU.ctx.createGain(); s.buffer = AU.noise; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(g); g.connect(AU.out); s.start(t); s.stop(t + dur + .05); } catch (e) {}
+  try { const t = AU.ctx.currentTime, s = AU.ctx.createBufferSource(), g = AU.ctx.createGain(); s.buffer = AU.noise; s.loop = dur > 1; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(g); g.connect(AU.out); s.start(t); s.stop(t + dur + .05); } catch (e) {}
 }
 const SND = {
   fire: c => tone(500 + c * 1900, 2600, .08, 'sine', .16),
@@ -82,6 +82,9 @@ const SND = {
   jam: () => { burst(.22, 2.6); tone(2400, 300, .5, 'sawtooth', .07); tone(60, 60, 2.4, 'square', .05, .1); },   // the receiver fills with noise
   dart: () => { tone(1700, 2600, .09, 'square', .07); tone(1700, 2600, .09, 'square', .07, .14); },
   finale: () => { [[196, 0], [247, .5], [294, 1], [392, 1.6], [494, 2.3], [587, 3.1]].forEach(([f, t]) => { tone(f, f, 7.5 - t, 'triangle', .07, t); tone(f * 2.003, f * 2.003, 6.5 - t, 'sine', .03, t + .1); }); tone(98, 98, 8, 'sine', .12); },   // a chord that keeps adding notes while the camera leaves
+  launch: () => { burst(.34, 9.5); tone(38, 64, 9.5, 'sawtooth', .2); tone(55, 92, 9.5, 'triangle', .13, .2); tone(110, 150, 6, 'sawtooth', .04, .6); },   // the kick-off: nine seconds of rocket
+  radio: () => { tone(2475, 2475, .11, 'sine', .035); tone(2475, 2475, .05, 'sine', .02, .16); },   // a line from the ground
+  chirpDemo: () => { tone(500, 2600, .34, 'sawtooth', .05); tone(2600, 2600, .06, 'sine', .03, .5); },   // out, and the echo back
   alarm: () => { for (let i = 0; i < 3; i++) { tone(740, 740, .12, 'square', .07, i * .26); tone(988, 988, .12, 'square', .07, i * .26 + .13); } },
   warn: () => { tone(1250, 1250, .07, 'square', .09); tone(1250, 1250, .07, 'square', .09, .12); },
   beep: () => tone(1050, 1050, .05, 'square', .06),
@@ -193,7 +196,7 @@ function addChip(img, second) {
 }
 function updateHud(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) UI.toast.className = ''; }
-  if (G.mode === 'title' || G.mode === 'boot') return;
+  if (G.mode === 'title' || G.mode === 'boot' || G.mode === 'intro') return;
   const fo = G.focusOn ? 2 : (G.mode === 'run' || G.mode === 'final') ? 1 : 0; if (cache.focus !== fo) { cache.focus = fo; UI.focus.hidden = !fo; UI.focus.classList.toggle('on', fo === 2); }
   if (fo) { const fw = Math.round(Math.max(0, G.focus) / FOCUS_MAX * 100); if (cache.fw !== fw) { cache.fw = fw; UI.focusFill.style.width = fw + '%'; } }
   if (G.mis) setText(UI.goal, 'goal', (G.mis.now ? G.mis.now(G) : G.mis.short) + ' · ' + Math.min(G.goalN, G.goalOf) + '/' + G.goalOf);
@@ -314,7 +317,7 @@ function openBrief(i) {
   const m = CC.MISSIONS[i]; briefFor = i; audioInit(); CC.quietVol = !!m.arc;   // behind the Ash briefing the mountain is still asleep
   $('bfEyebrow').textContent = (m.act ? 'Act ' + m.act + ' · Day ' + m.day + ' · ' : m.epi ? 'Epilogue · Day ' + m.day + ' · ' : '') + 'Mission ' + (i + 1);
   if (m.scene != null) { Object.assign(CC.PLACES.cyclone, CC.stormAt(1)); G.s = m.scene * K.LAP; }   // the planet behind the card turns to where this mission happens
-  $('bfTitle').textContent = m.name; $('bfStory').textContent = m.story || ''; $('bfStory').hidden = !m.story;
+  $('bfTitle').textContent = m.name; $('bfStory').textContent = m.story || ''; $('bfStory').hidden = !m.story; $('bfIntro').hidden = i !== 0;   // the first mission's sheet is where the kick-off can be watched again
   $('bfHow').textContent = m.brief; $('bfGoal').textContent = (m.client ? 'Customer: ' + m.client + '. ' : '') + 'Objective: ' + m.short + '. ' + m.three + (store.easy ? ' Easy is on.' : '');
   $('title').hidden = true; $('modes').hidden = true; $('file').hidden = true; $('brief').hidden = false; $('brief').scrollTop = 0;
 }
@@ -343,6 +346,7 @@ function openFile() {
 }
 function closeModes() { $('modes').hidden = true; $('title').hidden = false; }
 function startRun() {
+  G.noUnfold = false;   // only a run that follows straight on from the kick-off skips the unfolding
   const mis = RUN.kind === 'camp' ? CC.MISSIONS[RUN.mi] : null;
   CC.lend = mis && mis.wing ? mis.wing : null;   // some missions lend you a wingman for the job
   G.trk = mis && mis.tricks ? { jamNext: 1e9, warn: 0, jam: 0, dartNext: 1, darts: [], shellDue: false, hits: 0 } : null; G.jammed = false; G.shellOff = false;   // The long chase: this bogey answers every tag with something new
@@ -351,7 +355,7 @@ function startRun() {
   CC.seed = RUN.kind === 'daily' ? daySeed(today()) : mis ? 500 + RUN.mi * 101 : 0;
   CC.levelHook = mis ? (n, base) => { const lv = mis.level(n, base); lv.intro = ''; return lv; } : null;
   resetRun(); showModes(false); G.bm = beamDims('strip'); gfx.setBeam(G.bm, CC.MODE.strip.color); G.rand = rng(4471 + CC.seed); G.kind = RUN.kind; G.mis = mis; G.mi = RUN.mi; G.outcome = ''; G.day = today(); G.next = null; G.goalN = 0; G.goalOf = 1;
-  G.finK = 0; G.finT = 0; $('finale').hidden = true; G.inRange = false; G.rangeT = 0; G.sights = 0; G.letGo = 0; G.rangeTold = false;
+  G.finK = 0; G.finT = 0; $('finale').hidden = true; $('intro').hidden = true; G.noUnfold = false; G.inRange = false; G.rangeT = 0; G.sights = 0; G.letGo = 0; G.rangeTold = false;
   G.mode = 'count'; G.burnedUp = false; G.flashed = false; G.burnT = 0; G.failWhy = ''; G.keys0 = CC.ownedKeys(store); G.feat0 = CC.openNow(store); G.shop = CC.has(store, 'shop');
   if (CC.lend) G.wing = CC.lend;
   /* The first flights run slow. The first mission also stops the clock at each step until you have done it. */
@@ -385,6 +389,7 @@ function music() {
   if (store.muted || store.music === false || document.hidden) { if (M.now) M.stop(); return; }
   let tr = 'polka', bpm = 132, lv = 1; const m = G.mode;
   if (m === 'hangar') { tr = 'orbit'; bpm = 96; }
+  else if (m === 'intro') { tr = 'orbit'; bpm = 84; lv = .5; }   // the kick-off: the calm theme, quietly, under the rocket
   else if (m === 'count' || m === 'run' || m === 'final') {
     if (G.mis) { tr = G.mis.slow ? 'polka' : G.mis.tense ? 'boss' : 'orbit'; bpm = G.mis.slow ? 88 : G.mis.tense ? 150 : 100; }
     else bpm = Math.min(208, 132 + (Math.max(1, G.leg) - 1) * 7) + (G.gap > K.LOST_GAP * .8 ? 8 : 0);
@@ -740,6 +745,57 @@ function tagDone() {
     else trick = 'That is three.'; }
   toast('Tagged', '+' + fmtScore(pts) + ' · ' + trick, 'good big', tk ? 3.2 : 2.6); SND.tag();
 }
+/* ---------- the kick-off ----------
+   What a new player sees before the first mission, and what anyone can watch again from the First light briefing. It is flown by the game's own engine:
+   the planet from far off, a launch on the night side, release and unfolding, what a radar does that a camera cannot, and the thing ahead.
+   Each beat has a caption. It ends in the play position at dawn, and the first mission counts in from there. SKIP ends it at any time. */
+const KO = { T: 37.6, dive0: 5.2, dive1: 9.6, lift: 7.6, up: 9.4, fair: 17.4, sep: 18.1, dep: 19, fly0: 12.5, fly1: 22, beam: 23.2, chirps: [24.1, 25.7, 27.9, 29.4], panel: [24.3, 30.3], bogey: 30.8 };
+const KO_CAP = [
+  [.7, 'Day 0', 'One company. One radar satellite. It is on top of a rocket, down there on the night side.'],
+  [7.7, 'Liftoff', 'Up to 550 kilometres, and fast enough sideways that falling becomes going round. One lap takes 95 minutes.'],
+  [17.4, 'Released', 'The antenna unfolds. This is not a camera. It sends a chirp of microwaves at the ground and times the echo.'],
+  [23.6, 'Cloud. Night.', 'Neither stops a radar. That is the business: a picture whenever a customer needs one.'],
+  [27.4, 'The odd part', 'Every good picture also fires your thruster. Nobody on the team has questioned this.'],
+  [31.1, 'One more thing', 'There is an object ahead of you that is in no catalogue. It is probably nothing.'],
+  [36.8, '', '']];
+function koDistance(t0) { let d = 0; for (let t = t0; t < KO.T; t += 1 / 120) d += K.V0 * CC.u.smooth(KO.fly0, KO.fly1, t) / 120; return d; }
+function startIntro(after) {
+  audioInit(); if (CC.lend) { CC.lend = null; gfx.setShip(); }
+  for (const id of ['title', 'modes', 'brief', 'file', 'results', 'pause']) $(id).hidden = true; $('hud').hidden = true; $('finale').hidden = true; toastT = 0; UI.toast.className = '';
+  CC.targets.length = 0; CC.rings.length = 0; CC.debris.length = 0; CC.hostiles.length = 0; CC.crowd.length = 0; CC.arc = null; G.trk = null; G.mis = null; CC.quietVol = false;
+  Object.assign(CC.PLACES.cyclone, CC.stormAt(1)); G.orbit = 1;
+  Object.assign(G, { mode: 'intro', paused: false, koT: 0, koStep: -1, koAfter: after || 'mission', koU: 0, koBurn: 0, koSep: 0, koCam: 1, koChirp: 0, finK: 1, finT: 0, camBlend: 1, x: 0, tx: 0, vx: 0, v: 0, burn: 0, pulse: 0, shake: 0, charging: false, charge: 0,
+    gap: 1300, bx: 0, bt: 0, bburn: 0, dark: false, fair: 0, dep: 0, koBeam: false, koBogey: false, s: -K.V0 * K.COUNT_T - koDistance(0), focusK: 0, teachK: 0, jammed: false, shellOff: false, inRange: false, im: 'strip' });
+  G.koS0 = G.s; G.bm = beamDims('strip'); gfx.setBeam(G.bm, CC.MODE.strip.color); IN.skip = false; IN.chirp = false;
+  const el = $('intro'); el.hidden = false; el.classList.remove('out'); $('inPanel').hidden = true; $('inCap').className = '';
+  { const a = $('inCam').getContext('2d'), r = CC.u.rng(77); a.fillStyle = '#04070b'; a.fillRect(0, 0, 192, 192);   // what a camera has of the same place: night, and cloud
+    for (let i = 0; i < 60; i++) { a.fillStyle = 'rgba(' + (30 + r() * 26 | 0) + ',' + (38 + r() * 26 | 0) + ',' + (52 + r() * 30 | 0) + ',' + (.05 + r() * .09) + ')'; a.beginPath(); a.arc(r() * 192, r() * 192, 16 + r() * 46, 0, 7); a.fill(); }
+    const b = $('inSar').getContext('2d'), chip = CC.sarChip('port', 'A', 4242, false, 0, 'strip', 0, true); b.imageSmoothingEnabled = false; b.drawImage(chip, 0, 0, 192, 192); }
+}
+function introStep(dt) {
+  const t0 = G.koT, t = (G.koT += dt), sm = CC.u.smooth, crossed = x => t0 < x && t >= x;
+  G.finK = 1 - sm(KO.dive0, KO.dive1, t);                                   // the dive from far off to the launch
+  G.koU = Math.pow(clamp((t - KO.lift) / KO.up, 0, 1), 1.7);                // how far up the climb is
+  G.koBurn = t > KO.lift - .7 && t < KO.lift + KO.up ? Math.min(1, (t - KO.lift + .7) / .7) : 0;
+  G.fair = t < KO.fair ? 0 : (t - KO.fair) / 1.5; G.koSep = clamp((t - KO.sep) / 2.4, 0, 1); G.dep = clamp((t - KO.dep) / 2.9, 0, 1);
+  G.koCam = 1 - sm(21.5, 23.7, t); G.koBeam = t > KO.beam; G.koBogey = t > KO.bogey;                                         // from watching the launch to the play position
+  G.v = K.V0 * sm(KO.fly0, KO.fly1, t); G.s += G.v * dt; G.bt += dt;
+  G.pulse = Math.max(0, G.pulse - dt * 2.4); G.burn = lerp(G.burn, 0, Math.min(1, dt * 2.2)); G.koChirp = Math.max(0, G.koChirp - dt * 1.1);
+  if (t > KO.lift - .2 && t < KO.lift + KO.up) G.shake = Math.max(G.shake, .32 * (1 - G.koU * .7));
+  if (crossed(KO.lift - .7)) SND.launch(); if (crossed(KO.fair)) SND.clang(); if (crossed(KO.sep)) SND.whoosh(); if (crossed(KO.dep + 2.9)) SND.lock();
+  KO.chirps.forEach((c, i) => { if (crossed(c)) { G.pulse = 1; G.koChirp = 1; SND.chirpDemo(); if (i > 1) { G.burn = 1; SND.whoosh(); } } });   // the last two also fire the thruster, which is the odd part
+  if (crossed(KO.panel[0])) $('inPanel').hidden = false; if (crossed(KO.panel[1])) $('inPanel').hidden = true;
+  if (t > KO.bogey) { G.gap = lerp(G.gap, t < 34.9 ? 100 : 200, Math.min(1, dt * (t < 34.9 ? .6 : 1.3))); G.bx = 9 * Math.sin(G.bt * .7); if (crossed(KO.bogey + .5)) SND.alarm(); } else G.gap = 1300;
+  let n = -1; for (let i = 0; i < KO_CAP.length; i++) if (t >= KO_CAP[i][0]) n = i;
+  if (n !== G.koStep) { G.koStep = n; const c = KO_CAP[n], el = $('inCap'); if (!c || !c[1]) el.className = ''; else { el.firstElementChild.textContent = c[1]; el.lastElementChild.textContent = c[2]; el.className = ''; void el.offsetWidth; el.className = 'on'; SND.radio(); } }
+  if (t >= KO.T || IN.skip) endIntro();
+}
+function endIntro() {
+  const whole = !IN.skip, after = G.koAfter; store.intro = 1; saveStore();
+  $('intro').hidden = true; $('inPanel').hidden = true; G.finK = 0; G.koT = 0; G.koU = 1; G.koBurn = 0; G.koSep = 1; G.koCam = 0; G.gap = 400; G.burn = 0; G.pulse = 0; IN.skip = false;
+  if (after === 'mission' && whole) { begin('camp', 0); G.noUnfold = true; }   // watched to the end: straight into the first mission, and the count-in does not unfold the satellite a second time
+  else { toTitle(); openBrief(0); }                                            // skipped, or watched again from the briefing: the first mission's briefing sheet
+}
 /* The finale of The long chase. The third tag is not followed by a results sheet: the camera leaves, until the whole planet is in the frame
    and every satellite on this orbit is a point of light going round it. Then the results. A tap skips it. */
 const FIN_T = 10.4;
@@ -1084,9 +1140,11 @@ function step(dt) {
   if (!G.paused) {
     if (G.mode === 'title') {   // drift slowly over the hurricane
       G.s += 13 * dt; G.x = CC.PLACES.cyclone.x - 12 + Math.sin(G.clock * .25) * 4; G.tx = G.x; G.vx = Math.cos(G.clock * .25) * 2; G.burn = lerp(G.burn, 0, dt * 3); G.v = K.V0;
+    } else if (G.mode === 'intro') { introStep(dt);
     } else if (G.mode === 'count') {
       G.count -= dt; G.s += K.V0 * dt; steer(dt);
       const u = 1 - G.count / K.COUNT_T, was = G.dep; G.fair = u / .36; G.dep = clamp((u - .18) / .7, 0, 1);   // the fairing splits, then the satellite unfolds
+      if (G.noUnfold) { G.fair = 2; G.dep = 1; }                                                                 // straight from the kick-off: that has happened already
       if (was < 1 && G.dep >= 1) { G.pulse = 1; SND.lock(); }
       const n = Math.ceil(G.count / .8);
       if (n !== G.lastCount && n > 0) { G.lastCount = n; toast(String(n), '', 'mid', .7); SND.count(); }
@@ -1125,6 +1183,7 @@ function bindInput() {
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (e.repeat) { if (e.code === 'Space' || (e.code || '').startsWith('Arrow')) e.preventDefault(); return; }
+    if (G.mode === 'intro') { if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (G.koT > .6) IN.skip = true; } return; }   // any of the usual keys skips the kick-off
     if (KEY[e.code]) { IN[KEY[e.code]] = true; e.preventDefault(); }
     else if (e.code === 'Space') { e.preventDefault(); press(); }
     else if (e.code === 'KeyP' || e.code === 'Escape') { if (G.mode === 'hangar') { if (e.code === 'Escape') CC.hangar.hide(); } else setPaused(!G.paused); }
@@ -1150,7 +1209,9 @@ function bindInput() {
   [chirpBtn, $('gl')].forEach(el => el.addEventListener('contextmenu', e => e.preventDefault()));
 
   for (const b of UI.modeSw.children) b.addEventListener('pointerdown', e => { e.preventDefault(); audioInit(); setMode(b.dataset.m); });
-  $('playBtn').addEventListener('click', () => { if (!store.all && !(store.camp[0] > 0) && !store.career.runs) openBrief(0); else openModes(); });   // a first flight goes straight to the first briefing
+  $('playBtn').addEventListener('click', () => { if (!store.all && !(store.camp[0] > 0) && !store.career.runs) { if (store.intro) openBrief(0); else startIntro('mission'); } else openModes(); });   // a first flight starts with the kick-off, then the first mission
+  $('inSkip').addEventListener('click', e => { e.stopPropagation(); if (G.mode === 'intro') IN.skip = true; });
+  $('bfIntro').addEventListener('click', () => startIntro('brief'));
   $('mOps').addEventListener('click', () => { if (CC.has(store, 'ops')) begin('ops'); }); $('mDaily').addEventListener('click', () => { if (CC.has(store, 'daily')) begin('daily'); });
   { const rb = $('mReset'); let armed = 0; rb.addEventListener('click', () => { if (Date.now() - armed > 4000) { armed = Date.now(); rb.querySelector('small').textContent = 'Tap again to erase stars, money, hangar and case file.'; return; }
       armed = 0; const keep = { muted: store.muted, music: store.music }; for (const k of SAVED) delete store[k]; Object.assign(store, JSON.parse(FRESH), keep, { v: 5 }); saveStore(); setLoadout(); $('modes').hidden = true; toTitle(); }); } $('mBack').addEventListener('click', closeModes);
@@ -1200,7 +1261,7 @@ function start(saved) {
       if (v0 < 5) { store.v = 5; saveStore(); } }
     bindInput(); setLoadout(); gfx.resize(); toTitle();
     const pb = $('playBtn'); pb.disabled = false; pb.textContent = 'Play'; $('hangarBtn').disabled = false;
-    if (window.__CC_TEST) { window.__cc = { G, IN, K, step, frame: gfx.frame, damage, burnUp, tagGo, startRun, showResults, endRun, CC, store, openHangar, setLoadout, toTitle, begin, openModes, setMode, music, audioInit, AU, setPaused, openBrief, openFile }; step(.016); gfx.frame(); return; }
+    if (window.__CC_TEST) { window.__cc = { G, IN, K, step, frame: gfx.frame, damage, burnUp, tagGo, startIntro, startRun, showResults, endRun, CC, store, openHangar, setLoadout, toTitle, begin, openModes, setMode, music, audioInit, AU, setPaused, openBrief, openFile }; step(.016); gfx.frame(); return; }
     let last = 0;
     const loop = ts => { requestAnimationFrame(loop); const raw = ts - last; last = ts; step(Math.min(.05, raw / 1000 || .016)); gfx.frame(); if (!G.paused && raw < 500) gfx.adapt(raw); };
     requestAnimationFrame(loop);

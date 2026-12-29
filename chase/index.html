@@ -45,6 +45,27 @@ button:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
 #fx.hit{animation:hit .4s ease-out}
 #fx.burn{animation:burnfx 1.9s ease-out both}
 #fx.erupt{animation:eruptfx 1.5s ease-out}
+#intro{position:fixed;inset:0;z-index:7;pointer-events:none}
+#intro[hidden]{display:none}
+#intro::before,#intro::after{content:"";position:absolute;left:0;right:0;height:8.5vh;background:#000}
+#intro::before{top:0}#intro::after{bottom:0}
+#inShade{position:absolute;left:0;right:0;bottom:8.5vh;height:36%;background:linear-gradient(to top,rgba(3,7,10,.8),rgba(3,7,10,.42) 48%,rgba(3,7,10,0))}
+#inSkip{position:absolute;z-index:2;top:calc(8.5vh + 12px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));pointer-events:auto;padding:9px 14px;border:1px solid rgba(238,244,246,.35);border-radius:6px;background:rgba(3,7,10,.5);color:#dbe6ea;font:600 11px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase}
+#inCap{position:absolute;left:0;right:0;bottom:calc(8.5vh + 26px + env(safe-area-inset-bottom));padding:0 24px;text-align:center;opacity:0;max-width:640px;margin:0 auto}
+#inCap.on{animation:incap .7s ease-out both}
+#inCap b{display:block;font:900 clamp(30px,9.5vw,58px)/.98 var(--display);letter-spacing:.02em;text-transform:uppercase;color:#f2f6f8;text-shadow:0 2px 24px rgba(0,0,0,.85)}
+#inCap span{display:block;margin-top:10px;font:500 15px/1.45 var(--body);color:#dbe6ea;text-shadow:0 1px 10px rgba(0,0,0,.95)}
+@keyframes incap{0%{opacity:0;transform:translateY(10px)}100%{opacity:1;transform:none}}
+#inPanel{position:absolute;left:0;right:0;top:calc(8.5vh + 64px + env(safe-area-inset-top));display:flex;justify-content:center;gap:14px;animation:incap .5s ease-out both}
+#inPanel[hidden]{display:none}
+#inPanel figure{margin:0;padding:6px 6px 7px;border:1px solid rgba(238,244,246,.28);border-radius:6px;background:rgba(3,7,10,.72)}
+#inPanel figure:last-child{border-color:var(--chirp)}
+#inPanel canvas{display:block;width:118px;height:118px;border-radius:3px;image-rendering:pixelated}
+#inPanel figcaption{margin-top:6px;font:600 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;text-align:center;color:var(--dim)}
+#inPanel figure:last-child figcaption{color:var(--chirp)}
+.linkish{display:block;margin:14px 0 0;padding:6px 0;background:none;border:0;color:var(--link);font:600 12px/1 var(--mono);letter-spacing:.08em;text-decoration:underline;text-underline-offset:3px}
+.linkish[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){#inCap.on,#inPanel{animation:none;opacity:1}}
 #dmgTag.crit{background:var(--bogey);color:#0b0f16;animation:blink .5s steps(2) infinite}
 #finale{position:fixed;left:0;right:0;bottom:calc(11% + env(safe-area-inset-bottom));z-index:6;padding:0 22px;text-align:center;pointer-events:none;opacity:0}
 #finale.on{animation:finsay 3.5s ease-out both}
@@ -65,6 +86,12 @@ button:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
 <canvas id="gl" aria-label="Your satellite over the Earth"></canvas>
 <div id="fx"></div>
 <div id="finale" hidden><b></b><span></span></div>
+<div id="intro" hidden>
+  <button id="inSkip" aria-label="Skip the kick-off">Skip</button>
+  <div id="inPanel" hidden><figure><canvas id="inCam" width="192" height="192"></canvas><figcaption>Camera</figcaption></figure><figure><canvas id="inSar" width="192" height="192"></canvas><figcaption>Radar</figcaption></figure></div>
+  <div id="inShade"></div>
+  <div id="inCap"><b></b><span></span></div>
+</div>
 
 <!-- ===== Title ===== -->
 <style>
@@ -332,6 +359,7 @@ h2{margin:0;font:900 clamp(56px,17vw,96px)/.84 var(--display);text-transform:upp
     <p class="lede" id="bfHow"></p>
     <p class="fine" id="bfGoal"></p>
     <div class="cta"><button id="bfGo" class="btn">Launch</button><button id="bfBack" class="btn ghost">Back</button></div>
+    <button id="bfIntro" class="linkish" hidden>Watch the kick-off again</button>
   </div>
 </section>
 <section id="file" class="sheet" hidden>
@@ -476,14 +504,14 @@ h3{margin:4px 0 0;font:500 11px/1.2 var(--mono);letter-spacing:.16em;text-transf
 </section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="world.js"></script>
-<script src="evidence.js"></script>
-<script src="fleet.js"></script>
-<script src="shaders.js"></script>
-<script src="ships.js"></script>
-<script src="gfx.js"></script>
-<script src="hangar.js"></script>
-<script src="music.js"></script>
-<script src="game.js"></script>
+<script src="world.js?v=212db1ba90"></script>
+<script src="evidence.js?v=37dcbc0bf1"></script>
+<script src="fleet.js?v=ad7d2b3565"></script>
+<script src="shaders.js?v=08d2e2de9a"></script>
+<script src="ships.js?v=02fde75e2f"></script>
+<script src="gfx.js?v=601ca95ecf"></script>
+<script src="hangar.js?v=1ce116beee"></script>
+<script src="music.js?v=5f8421d88b"></script>
+<script src="game.js?v=9af1369105"></script>
 </body>
 </html>
