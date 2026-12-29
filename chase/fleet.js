@@ -100,6 +100,7 @@ CC.PRICE = { 'ship:parasol': 220, 'ship:petal': 320,
 CC.UNLOCKS = [
   { id: 'ops', name: 'Operations', line: 'Free play. The endless chase, harder at every ground station.', after: 'Downlink', had: s => (s.best || 0) > 0 },
   { id: 'shop', name: 'The hangar shop', line: 'Images pay from now on. The invoice is on this screen; modules, airframes and paint are in the hangar.', after: 'Downlink', had: s => (s.owned || []).length > 0 },
+  { id: 'tag', name: 'Tagging in free play', line: 'In Operations and the Daily orbit you can now go for the bogey: close to 36 km and a TAG button appears.', after: 'Tag', had: s => ((s.career || {}).tags || 0) > 0 },
   { id: 'damage', name: 'Damage and repair', line: 'From now on every hit breaks something: the solar wing, the radar or the wheels. Each has three levels, and a hit on one that has none left loses the satellite. The hangar mends it.', after: 'Storm chaser', had: s => { const d = s.dmg || {}; return Object.keys(d).some(k => d[k] && (d[k].solar || d[k].radar || d[k].wheels)); } },
   { id: 'daily', name: 'Daily orbit', line: 'One course a day, the same on every try.', after: 'Storm chaser', had: s => !!(s.daily && s.daily.best) },
   { id: 'spot', name: 'Spot orders in free play', line: 'Violet squares now turn up in Operations.', after: 'Spotlight', had: s => (s.career.bestOrbit || 0) >= 3 },

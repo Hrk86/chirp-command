@@ -6,12 +6,12 @@ const { TAU, clamp, lerp, smooth, frac, rng } = CC.u, K = CC.K, R = K.R, ALT = K
 const gfx = CC.gfx = { VW: 1, VH: 1 };
 
 let renderer, scene, camera, earth, earthMat, atmoMat, hemi, sunLight, chirpLight, ghostSp, noAisTag;
-const aisTags = [], boxTags = [], rfTags = [], duoTags = [], dkTags = [], telTags = [], rfKind = { nav: [], atc: [], tv: [] }, ripples = [], upLines = [], pingLines = [], waves = [], packets = [], burnFx = [], crowdFx = [], ashFx = [], fountFx = [], dartFx = [], bogeyShell = [], finDots = []; let laneTag, burnFall = 0, ashGlow = null, bogeyCore = null, jamHalo = null, finRing = null, finRing2 = null, finA = 0;
+const aisTags = [], boxTags = [], rfTags = [], duoTags = [], dkTags = [], telTags = [], rfKind = { nav: [], atc: [], tv: [] }, ripples = [], upLines = [], pingLines = [], waves = [], packets = [], burnFx = [], crowdFx = [], ashFx = [], fountFx = [], dartFx = [], bogeyShell = [], finDots = [], koFlame = []; let laneTag, burnFall = 0, ashGlow = null, bogeyCore = null, jamHalo = null, finRing = null, finRing2 = null, finA = 0, koBoost = null, koSpark = null, koTag = null, koPad = null, koDeck = null, koPosed = false;
 let rig, satG, ship = null, shipSig = '', beamCol = 0xffb52e, zoneBand, beamG, footMat, edgeMat, coneMat, guideMat, zoneMat, sweep, sweepMat, pressLine, pressMat;
 let lockLine, lockMat, bogeyG, bogeyPlume, bogeyLight, stars, starMat, sunCore, sunGlow, sunStreak, streaks, streakPos, glowTex;
 let baseFov = 70, lightningT = 1, lapGate, gateMat, gateLabel, gateN = 0;
 const pbr = [], debrisPool = [], intPool = [], stalkPool = [], ribbons = [], markers = [], rings = [], cdPool = [], eventLabels = {}, amb = { kind: null, next: -1, t: 0, lastT: 0, lastS: 0, n: 0 };
-const plumes = [], T = { fp: new THREE.Vector3(), fl: new THREE.Vector3() }, post = { on: false }, Q = { dpr: 1, bloom: true, acc: 0, n: 0, warm: 0, fixed: false };
+const plumes = [], T = { fp: new THREE.Vector3(), fl: new THREE.Vector3(), ip: new THREE.Vector3(), il: new THREE.Vector3() }, post = { on: false }, Q = { dpr: 1, bloom: true, acc: 0, n: 0, warm: 0, fixed: false };
 const COL = { chirp: 0xffb52e, bogey: 0xff3d6a, link: 0x4dffb5, good: 0x7dff9a, event: 0xff6a3c };
 
 /* Put an object ds ahead of the player along the orbit, at cross-track x and altitude alt. Returns the angle round the planet. */
@@ -313,6 +313,14 @@ function buildAmbient() {
   A.plume = spr(0xffc27a, 8, .95); A.core = spr(0xffffff, 3, 1); body.add(A.plume, A.core);
   [[0xffb060, 5, .6, -6], [0xff9a50, 6, .34, -9], [0xffe6c8, 8, .15, -12.5]].forEach(o => { const f = spr(o[0], o[1], o[2]); f.position.y = o[3]; st1.add(f); });   // the first stage's long flame
   rk.scale.setScalar(2.2); A.rocketTag = tag('LAUNCH', rk, 3.2, 5);
+  /* The kick-off's booster: two stages and an engine along +z, unit radius, hung behind the satellite's own fairing and scaled to it when the sequence runs. */
+  { koBoost = new THREE.Group(); const cyl = (r0, r1, len, mat, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 20), mat); m.rotation.x = Math.PI / 2; m.position.z = z + len / 2; koBoost.add(m); return m; };
+    cyl(1, 1, 2.6, M.silver, 0); cyl(1.03, 1.03, .45, M.dark, 2.6); cyl(1, 1, 9, M.silver, 3.05); cyl(1.03, 1.03, .6, M.gold, 7.4); cyl(.5, .88, 1.3, M.dark, 12.05);
+    [[0xffffff, 3.4, 1, 14], [0xffc27a, 8, .95, 15.4], [0xffb060, 7, .6, 19.5], [0xff9a50, 8, .36, 24.5], [0xffe6c8, 11, .16, 30.5]].forEach(o => { const f = spr(o[0], o[1], o[2]); f.position.z = o[3]; f.userData = { s: o[1], o: o[2] }; koBoost.add(f); koFlame.push(f); });
+    koBoost.visible = false; satG.add(koBoost); koPad = spr(0xffb060, 1, 0); koPad.material.depthTest = false; koPad.visible = false; scene.add(koPad);   // the glow on the ground under it at liftoff
+    koDeck = new THREE.Group(); const dk = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.7, .7, 28), M.dark); dk.position.y = -.35; koDeck.add(dk);   // and what it stands on: a launch platform at sea, with a service tower
+    const tw = new THREE.Mesh(new THREE.BoxGeometry(.45, 7.5, .45), M.silver); tw.position.set(-2.1, 3.75, .4); koDeck.add(tw); const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, .16, .16), M.silver); arm.position.set(-1.3, 5.6, .4); koDeck.add(arm);
+    [[2.7, .25, 1.6], [-2.7, .25, -1.6], [1.6, .25, -2.7], [-1.5, .25, 2.8], [-2.1, 7.7, .4]].forEach((p, i) => { const l = spr(i === 4 ? 0xff5a4a : 0xffe2b0, i === 4 ? 1.1 : 1.5, .9); l.position.set(p[0], p[1], p[2]); koDeck.add(l); }); koDeck.visible = false; scene.add(koDeck); }
   A.drop = new THREE.Group(); A.drop.add(mesh(Cy(.36, .36, 3.2, 10), M.silver, 0, 0, 0, H), mesh(Cy(.37, .37, .3, 10), M.dark, 0, 0, 1.2, H)); A.drop.scale.setScalar(2.2); A.drop.visible = false; scene.add(A.drop); rk.visible = false; scene.add(rk);
   A.flash = spr(0xffffff, 1, 0); A.flash.visible = false; scene.add(A.flash);
   A.puffs = []; for (let i = 0; i < 72; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false })); sp.visible = false; scene.add(sp); A.puffs.push({ sp, on: false }); }   // exhaust left hanging in the air: plain white, not glowing
@@ -551,7 +559,7 @@ gfx.project = function (ds, x, alt) {
 /* ================= per frame: everything that follows from the state ================= */
 gfx.view = function (dt) {
   const G = CC.G, f = frac(G.s / K.LAP), L = CC.light(f), dayF = smooth(0, .3, L);
-  const live = G.mode === 'run' || G.mode === 'final' || G.mode === 'count';
+  const live = G.mode === 'run' || G.mode === 'final' || G.mode === 'count', intro = G.mode === 'intro';
   const final = G.mode === 'final';
   earth.rotation.x = G.s / R;
 
@@ -562,21 +570,23 @@ gfx.view = function (dt) {
   sunLight.color.setRGB(1, lerp(.5, .96, smooth(.15, .75, L)), lerp(.25, .9, smooth(.15, .75, L)));
   sunLight.intensity = 2.6 * dayF;
   hemi.groundColor.setRGB(lerp(.06, .30, L), lerp(.10, .52, L), lerp(.16, .62, L)); hemi.intensity = .45 + .35 * L;
-  for (const m of pbr) m.envMapIntensity = .1 + .95 * L;
+  let koFill = 0; if (intro) { koFill = (1 - (G.finK || 0)) * (.45 + .55 * smooth(17, 18.6, G.koT)) * (1 - smooth(29.5, 32.5, G.koT)); hemi.intensity += .75 * koFill; hemi.groundColor.lerp(T.col2.setRGB(.42, .56, .7), koFill); }   // the kick-off happens at night: enough fill to see the hardware
+  hemi.color.setRGB(.039 + .4 * koFill, .063 + .46 * koFill, .094 + .54 * koFill);
+  for (const m of pbr) m.envMapIntensity = .1 + .95 * L + .5 * koFill;
   for (const m of ship.M.list) if (m.envMapIntensity !== undefined) m.envMapIntensity = .1 + .95 * L;
   T.col.setRGB(lerp(.025, .30, L) + .55 * L * (1 - L), lerp(.05, .62, L) + .22 * L * (1 - L), lerp(.08, .74, L) + .05 * L * (1 - L)); scene.fog.color.copy(T.col);
   const u = earthMat.uniforms, P = CC.PLACES;
   u.uTime.value = G.clock;
   const turns = G.s / K.LAP, orb = Math.max(1, G.orbit || 1);                    // weather: the storm tracks, the fire spreads, cloud fields drift and thicken or clear from orbit to orbit
   u.uHur.value.set(P.cyclone.x, P.cyclone.f * K.LAP); u.uGrow.value = CC.fireGrow(orb);
-  { const fw = smooth(.18, .75, G.finK || 0), a = G.s / R, sx = -.62, sy = .45, sz = .64, ca = Math.cos(a), sa = Math.sin(a);   // the far sun: up and to the left of where the finale's camera ends, turned into the planet's frame
+  { const fw = smooth(.18, .75, G.finK || 0), a = G.s / R, sx = intro ? -.74 : -.62, sy = intro ? -.28 : .45, sz = intro ? .61 : .64, ca = Math.cos(a), sa = Math.sin(a);   // the far sun: up and to the left of where the finale's camera ends, turned into the planet's frame
     u.uFar.value.set(sx, sy * ca + sz * sa, -sy * sa + sz * ca, fw); atmoMat.uniforms.uFarW.value.set(sx, sy, sz, fw); }
   { const A = live ? CC.arc : null, e = u.uErupt.value, er = A ? (A.blown ? 1.6 : .22) : 1, fl = A ? A.flow || 0 : 0;   // the mountain: asleep, simmering (everywhere outside its mission) or erupting, and how far the flow has run
     if (!live) e.set(CC.quietVol && G.mode === 'title' ? .22 : 1, 0); else { e.x += (er - e.x) * Math.min(1, dt * (er > e.x ? 1.8 : 3)); e.y += (fl - e.y) * Math.min(1, dt * 2); } }
   u.uWx.value.set(turns * .037, turns * .011, .07 * Math.sin(turns * 2.3 + 1));
   const fk = live ? (G.focusK || 0) : 0, nf = 1 - L, pop = Math.max(nf, fk);   // hazards and markers glow harder at night and in focus time
   u.uDim.value = fk;
-  const sq = G.sq || 0, bm = gfx.bm, bz = live ? (G.bz || 0) : 0, beamOn = G.mode === 'run' || (G.mode === 'count' && G.dep >= 1);
+  const sq = G.sq || 0, bm = gfx.bm, bz = live ? (G.bz || 0) : 0, beamOn = G.mode === 'run' || (G.mode === 'count' && G.dep >= 1) || (intro && G.koBeam);
   u.uSw.value.set(frac(.5 + (G.s + (bm.near + bm.far) / 2 + bz) / K.SPHERE), .5 - ((G.x + K.SW_OFF + sq) / R) / K.BAND, (bm.far - bm.near) / 2 / K.SPHERE, bm.half / (R * K.BAND));
   u.uSwOn.value = beamOn ? (G.jammed ? (Math.random() < .35 ? .5 : 0) : .55 + .5 * (G.charging ? 1 : G.pulse)) : 0;   // jammed: the swath on the ground stutters and dies
   u.uFlash.value.z = Math.max(0, u.uFlash.value.z - dt * 7);
@@ -595,6 +605,16 @@ gfx.view = function (dt) {
     const bt = G.mode === 'burn' ? G.burnT || 0 : 0, gone = G.mode === 'fail' && G.burnedUp;
     if (!burnFx.length) { for (let i = 0; i < 11; i++) { const s = spr(0xffb060, 1, 0); if (i > 0) { s.material.blending = THREE.NormalBlending; s.material.depthTest = false; } s.renderOrder = 20 - i; s.visible = false; rig.add(s); burnFx.push(s); } }   // the head glows additively; the trail is ordinary paint, so it also shows over white cloud
     satG.visible = !gone; satG.position.z = 0;
+    /* The kick-off: the satellite rides its rocket up a quarter-ellipse, straight up off the ground and level by the time it is at height. The booster is a child of the satellite
+       group, so it follows; at separation it falls back along the track. */
+    if (intro) { koPosed = true; const u = G.koU || 0, a = u * Math.PI / 2, F = ship.fair || { r: 3.2, len: 12, y: 1, z: 0 }, burn = G.koBurn || 0, sep = G.koSep || 0;
+      const gY = -74 * 74 / (2 * R), k = .3 + .7 * smooth(.1, .92, u), y0 = gY + .55 + (14.5 + F.len / 2) * .3, slid = G.s - (G.koS0 || G.s);   // the ground curves away: at the pad it is a little below the track's zero
+      koDeck.visible = slid < 420 && (G.finK || 0) < .6; if (koDeck.visible) { const z = 74 + slid; koDeck.position.set(0, R * (Math.cos(z / R) - 1) + .5, R * Math.sin(z / R)); koDeck.rotation.x = z / R; }   // the platform stays on the sea as the ground starts to slide away underneath   // the whole stack is drawn small on the ground and at its flying size by the time it is level: at true scale the rocket would be taller than the orbit
+      satG.scale.setScalar(k); satG.position.set(0, y0 + (ALT - y0) * Math.sin(a), 74 * Math.cos(a)); satG.rotation.set(Math.atan2((ALT - y0) * Math.cos(a), 74 * Math.sin(a) + 1e-4), 0, .4 * (G.dep || 0));
+      const rb = F.r * .86; koBoost.visible = sep < 1; koBoost.scale.set(rb, rb, 1); koBoost.position.set(0, F.y - sep * sep * 16, F.z + F.len / 2 + sep * sep * 70); koBoost.rotation.x = -sep * .9;
+      const fl = .85 + .15 * Math.sin(G.clock * 43), pg = burn * (1 - smooth(.03, .32, u)) * (1 - (G.finK || 0)); koPad.visible = pg > .01; koPad.position.set(0, gY + 1.6, 74.5); koPad.scale.setScalar((13 + 9 * burn) * fl); koPad.material.opacity = .95 * pg;
+      for (const f of koFlame) { f.visible = burn > .02; const sc = f.userData.s * fl * (.4 + .6 * burn); f.scale.set(sc / rb, sc / rb, 1); f.material.opacity = f.userData.o * burn; }
+    } else if (koPosed) { koPosed = false; satG.position.set(0, ALT, 0); satG.rotation.x = 0; satG.scale.setScalar(1); koBoost.visible = false; koPad.visible = false; koDeck.visible = false; }
     if (bt > 0) {
       const fall = smooth(.5, 5, bt), heat = smooth(1.1, 3.2, bt), spin = bt * bt * .55; burnFall = fall;
       satG.rotation.x += spin * 1.3; satG.rotation.y += spin * .7; satG.rotation.z += spin; satG.position.y = ALT - fall * (ALT - 3.2); satG.position.z = -fall * 26;
@@ -602,13 +622,15 @@ gfx.view = function (dt) {
       burnFx.forEach((s, i) => { const tail = i > 1, k = tail ? (i - 1) / 9 : 0; s.visible = heat > .01; s.position.set(tail ? Math.sin(i * 2.1 + bt * 9) * .8 * k : 0, satG.position.y + (tail ? k * (3 + fall * 13) : 0), satG.position.z + (tail ? k * (5 + fall * 21) : 0));
         s.scale.setScalar(tail ? (9 + heat * 12) * (1 - k * .6) : i === 0 ? 10 + heat * 26 + Math.sin(bt * 31) * 2.5 : 6 + heat * 9); s.material.opacity = heat * (tail ? .8 * (1 - k * .85) : i === 0 ? .95 : .9);
         s.material.color.setHex(i === 0 ? (bt > 4 ? 0xffffff : 0xffd9a0) : i === 1 ? 0xffb347 : i < 5 ? 0xff8a1e : i < 8 ? 0xe0461a : 0x5a4a48); });
-    } else { burnFall = 0; if (satG.scale.x !== 1) satG.scale.setScalar(1); if (ship.ex && G.mode !== 'hangar') ship.setExplode(0); for (const s of burnFx) s.visible = false; }
+    } else { burnFall = 0; if (satG.scale.x !== 1 && !intro) satG.scale.setScalar(1); if (ship.ex && G.mode !== 'hangar') ship.setExplode(0); for (const s of burnFx) s.visible = false; }
   }
   const pk = plumes.length > 1 ? .8 : 1;
   for (const p of plumes) { p.a.scale.setScalar(.01 + G.burn * (4.2 + Math.random() * 1.1) * pk); p.a.material.opacity = G.burn * .8; p.b.scale.setScalar(.01 + G.burn * 1.8 * pk); p.b.material.opacity = G.burn; }
   const counting = G.mode === 'count';
-  ship.setDeploy(counting ? G.dep : 1); ship.fairing(counting ? G.fair : -1); ship.blink(G.clock); ship.setScars(CC.dmgTotal(CC.store));
+  ship.setDeploy(counting || intro ? G.dep : 1); ship.fairing(counting || intro ? G.fair : -1); ship.blink(G.clock); ship.setScars(CC.dmgTotal(CC.store));
   chirpLight.position.set(G.x + 2, ALT - 2, -3); chirpLight.intensity = (G.charging ? .6 + G.charge : G.pulse) * 1.6;
+  if (intro && G.koBurn > 0) { const th = satG.rotation.x, back = ((ship.fair ? ship.fair.len / 2 : 7) + 17) * satG.scale.x;   // on the way up the rocket is lit by its own flame
+    chirpLight.position.set(4 * satG.scale.x, satG.position.y - Math.sin(th) * back, satG.position.z + Math.cos(th) * back); chirpLight.intensity = 1.5 * G.koBurn; }
 
   // swath, power needle and the press line
   let any = false;
@@ -628,7 +650,7 @@ gfx.view = function (dt) {
 
   // camera: a top-down beauty pose for the title and results, blending into the chase pose, which looks well down so the Earth fills the frame
   if (G.finK > 0 && G.mode === 'title') G.finK = Math.max(0, G.finK - dt * 1.1);   // back from the finale: the camera comes in again instead of cutting
-  G.camBlend = lerp(G.camBlend, live || G.mode === 'burn' || G.finK > 0 ? 1 : 0, Math.min(1, dt * (live ? 2.2 : 1.4)));   // the fall is watched from the flight view, not from the title's
+  G.camBlend = lerp(G.camBlend, live || G.mode === 'burn' || G.finK > 0 || G.mode === 'intro' ? 1 : 0, Math.min(1, dt * (live ? 2.2 : 1.4)));   // the fall is watched from the flight view, not from the title's
   const k = G.camBlend * G.camBlend * (3 - 2 * G.camBlend), tall = gfx.VW < gfx.VH;
   T.c1.set(G.x * .85, ALT + 30 + G.burn * 1.5, 26 + G.burn * 3); T.l1.set(G.x * .93 + 2.5, ALT - 18 - burnFall * 9, -44 - burnFall * 10);   // and the camera follows it down a little
   T.c0.set(G.x + 7 + Math.sin(G.clock * .2) * 2, ALT + (tall ? 60 : 34) + Math.sin(G.clock * .13), tall ? 22 : 10); T.l0.set(G.x + (tall ? 5.1 : -1), ALT, tall ? 22 : -3);
@@ -642,6 +664,10 @@ gfx.view = function (dt) {
   const sh = G.shake * 1.5 + G.burn * .07;
   camera.position.x += (Math.random() - .5) * sh; camera.position.y += (Math.random() - .5) * sh;
   T.up.set(-.5 * (1 - k), k, -.87 * (1 - k)).normalize(); camera.up.copy(T.up);
+  if (G.mode === 'intro' && G.koCam > 0) { const q = G.koCam, e = q * q * (3 - 2 * q), sy = satG.position.y, sz = satG.position.z;   // the kick-off: low and to one side of the climb, then round behind into the play position
+    const w = smooth(.08, .9, G.koU || 0);   // beside the pad while it stands upright; behind and above once it has pitched over, so the whole stack and its flame fit an upright screen
+    const c = smooth(17.3, 19.5, G.koT);   // and in close for the release and the unfolding
+    T.ip.set(lerp(lerp(11, 14, w), 11, c) * (tall ? 1 : 1.3), sy * lerp(.75, 1, w) + lerp(lerp(3, 9, w), 13, c), sz + lerp(lerp(17, 66, w), 25, c)); T.il.set(0, sy - w * (1 - c), sz + 12 * w * (1 - c) - c); camera.position.lerp(T.ip, e); T.a.lerp(T.il, e); }
   /* The finale: the camera leaves. From the chase pose it backs straight out until the whole planet fits the frame, a little above the orbit's plane so the orbit reads as a ring. */
   if (G.finK > 0) { const q = G.finK, e = q * q * q * (q * (q * 6 - 15) + 10), D = R * (tall ? 3.9 : 2.9), az = .42 + (G.finT || 0) * .012;   // nearly in the orbit's plane, so the orbit crosses the face of the planet instead of circling its edge
     T.fp.set(Math.sin(az) * .82, .5, Math.cos(az) * .82).normalize().multiplyScalar(D); T.fp.y -= R; T.fl.set(0, -R * (tall ? 1.3 : 1.06), 0);
@@ -656,7 +682,7 @@ gfx.view = function (dt) {
   T.v.set(-Math.sin(az) * Math.cos(elev), Math.sin(elev), -Math.cos(az) * Math.cos(elev)).multiplyScalar(11000).add(camera.position);
   const sI = smooth(0, .12, L);
   [sunCore, sunGlow, sunStreak].forEach(s => s.position.copy(T.v));
-  sunCore.material.opacity = sI; sunGlow.material.opacity = sI * .5; sunStreak.material.opacity = sI * .45;
+  { const o = intro ? 1 - (G.finK || 0) : 1; sunCore.material.opacity = sI * o; sunGlow.material.opacity = sI * .5 * o; sunStreak.material.opacity = sI * .45 * o; }   // from far off in the kick-off the only bright point is the launch site
   T.col2.setRGB(1, lerp(.55, .95, smooth(.1, .6, L)), lerp(.3, .86, smooth(.1, .6, L))); sunGlow.material.color.copy(T.col2); sunStreak.material.color.copy(T.col2);
 
   // bogey
@@ -668,7 +694,7 @@ gfx.view = function (dt) {
     const tk = live ? G.trk : null, hot = tk ? (G.jammed ? 1 : tk.warn > 0 ? .6 : 0) : 0; jamHalo.visible = hot > 0;
     if (hot) { jamHalo.scale.setScalar((G.jammed ? 26 : 12) * (.8 + .4 * Math.random())); jamHalo.material.opacity = (G.jammed ? .55 : .8) * (Math.random() < .8 ? 1 : .2); }
     bogeyLight.material.color.setHex(hot ? 0xff3df0 : off ? 0xd8c8ff : COL.bogey); }
-  bogeyG.visible = G.gap < 1400 && G.mode !== 'title';
+  bogeyG.visible = G.gap < 1400 && G.mode !== 'title' && !(G.mode === 'intro' && !G.koBogey);
   const stare = live && !final && G.spotTgt;
   lockLine.visible = final || !!stare;
   if (stare) { ahead({ position: T.v }, stare.s - G.s, stare.x, 1); const p = lockLine.geometry.attributes.position; p.setXYZ(0, G.x, ALT, 0); p.setXYZ(1, T.v.x, T.v.y, T.v.z); p.needsUpdate = true; lockMat.opacity = .5 + .5 * G.charge; lockMat.color.setHex(0xc79bff); }
@@ -726,7 +752,9 @@ gfx.view = function (dt) {
       mk(0xffc24a, 400, 26, 'you'); mk(0xff3b5c, 370, 26, 'bogey'); for (let i = 0; i < 8; i++) mk(0xffe2a8, 230, 10, 'sis'); mk(0xff3b5c, 350, 22, 'third');
       [['you', 'YOU', '#ffc24a'], ['bogey', 'BOGEY 2', '#ff5a72'], ['third', 'UNCATALOGUED', '#ff5a72']].forEach(([k, txt, col]) => { const l = mkLabel([txt], col); l.scale.set(1500, 375, 1); l.visible = false; scene.add(l); finDots.find(d => d.kind === k).tag = l; }); }
     if (finRing) { finRing.visible = finRing2.visible = on; for (const d of finDots) { for (const s of d.tail) s.visible = false; if (d.tag) d.tag.visible = false; } }
-    if (on) { const q = G.finK, e = q * q * (3 - 2 * q), t3 = Math.max(0, (G.finT || 0) - 7.3), held = G.mode !== 'finale';
+    if (on && !koSpark) { koSpark = spr(0xffd9a0, 1, 0); scene.add(koSpark); koTag = mkLabel(['LAUNCH SITE'], '#ffc24a'); koTag.scale.set(1500, 375, 1); scene.add(koTag); }
+    if (koSpark) { const ko = on && G.mode === 'intro', q = G.finK; koSpark.visible = koTag.visible = ko; if (ko) { koSpark.position.set(0, 20, 74); koSpark.scale.setScalar((300 + 70 * Math.sin(G.clock * 9)) * q); koSpark.material.opacity = q; koTag.position.set(900, 60, 74); koTag.material.opacity = smooth(.55, .9, q); finRing.material.opacity = .5 * q; finRing2.visible = false; } }
+    if (on && G.mode !== 'intro') { const q = G.finK, e = q * q * (3 - 2 * q), t3 = Math.max(0, (G.finT || 0) - 7.3), held = G.mode !== 'finale';
       finA = held ? finA + dt * .95 : 3.6 * e + .95 * Math.max(0, (G.finT || 0) - 5.4); finRing.material.opacity = .55 * e;   // round the back while the camera leaves, then up the face of the planet at a pace you can follow finRing2.material.opacity = (held ? .3 : .3 * Math.min(1, t3 / 1.5)) * e;
       const nSis = Math.min(8, CC.sisters ? CC.sisters(CC.store) : 0); let si = 0;
       for (const d of finDots) { let a0, rise = 1, inc = 0, vis = e;

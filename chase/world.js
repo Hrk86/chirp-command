@@ -142,7 +142,7 @@ CC.level = n => { if (CC.levelHook) return CC.levelHook(n, CC.baseLevel); const 
       goal: G => { const home = G.delivered.some(i => i.type === 'cyclone'), n = home ? 2 : G.board.some(i => i.type === 'cyclone') ? 1 : 0; return { n, of: 2, done: home }; },
       stars: G => G.delivered.reduce((m, i) => i.type === 'cyclone' ? Math.max(m, rank[i.grade]) : m, 1) },
     { name: 'Tag', tense: true, short: 'Tag the bogey', three: 'Three stars: tag it before the second ground station.',
-      brief: 'Every image fires your thruster. Close to 36 km, slide in behind the bogey and hold CHIRP until the ring fills.',
+      brief: 'Every image fires your thruster. Close to 36 km and a TAG button appears: tap it, slide in behind the bogey and hold CHIRP until the ring fills.',
       level: (n, base) => Object.assign(base(Math.min(n, 2)), plainRun, { expo: true, drift: 5 + n }), legs: 5,
       goal: G => ({ n: G.tags, of: 1, done: G.tags >= 1 }),
       stars: G => G.leg <= 2 ? 3 : G.leg <= 3 ? 2 : 1 },
