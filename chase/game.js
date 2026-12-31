@@ -1559,7 +1559,7 @@ function bindInput() {
     else if (e.code === 'KeyP' || e.code === 'Escape') { if (G.mode === 'hangar') { if (e.code === 'Escape') CC.hangar.hide(); } else setPaused(!G.paused); }
     else if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') setMode(CC.MODES[+e.code.slice(5) - 1]);
     else if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); const i = CC.MODES.indexOf(G.im), d = e.code === 'ArrowUp' || e.code === 'KeyW' ? 1 : 2; setMode(CC.MODES[(i + d) % 3]); }
-    else if (e.code === 'KeyT' || e.code === 'Enter') tagGo();
+    else if (e.code === 'KeyT' || (e.code === 'Enter' && G.mode === 'run' && G.inRange && !G.paused)) tagGo();   // Enter tags only when there is something to tag; everywhere else it is the menu key below
     else if (e.code === 'KeyH') openHangar();
     else if (e.code === 'Enter') { if (G.mode === 'hangar') return; if (!$('modes').hidden) { if (CC.has(store, 'ops')) begin('ops'); } else if (G.mode === 'title' && !$('playBtn').disabled) openModes(); else if (!$('results').hidden) $('againBtn').click(); else if (G.paused) setPaused(false); }
   });
