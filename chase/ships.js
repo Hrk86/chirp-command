@@ -214,7 +214,7 @@ function internals(S, k, M, part, o) {
       () => { k.box(M.black, 1.3, .12, 1.3, 0, -.3, 0); [[-.36, -.36], [.36, -.36], [-.36, .36], [.36, .36]].forEach(p => k.cyl(M.alu, .3, .3, .2, 20, p[0], .02, p[1], p[1] * .9, 0, -p[0] * .9)); }],
     ['star', 'Star tracker', 'A small camera that photographs the stars and compares them with a catalogue, to work out which way the satellite is facing to a few thousandths of a degree. The tube in front keeps stray sunlight out.',
       () => { k.box(M.alu, .6, .4, .6, 0, -.3, 0); k.cyl(M.black, .36, .24, .8, 20, 0, .26, 0); k.cyl(M.glass, .2, .2, .04, 16, 0, -.08, 0); }],
-    ['gnss', 'Navigation receiver', 'The same kind of receiver as in a phone, built to work at 7.5 km a second. It fixes the orbit to a few centimetres and stamps every radar pulse with the time. A radar image is only as sharp as the knowledge of where the antenna was.',
+    ['gnss', 'Navigation receiver', 'The same kind of receiver as in a phone, built to work at 7.6 km a second. It fixes the orbit to a few centimetres and stamps every radar pulse with the time. A radar image is only as sharp as the knowledge of where the antenna was.',
       () => { k.box(M.white, .9, .3, .9); k.box(M.accent, .46, .05, .46, 0, .18, 0); k.cyl(M.alu, .04, .04, .3, 8, .34, .3, .34); }],
     ['rfe', 'Radar electronics', 'Makes the chirp and listens for its echo: a signal generator, the amplifiers that feed the antenna, and a receiver that turns what comes back into numbers, hundreds of millions of them every second.',
       () => { k.box(M.black, 1.5, .56, 1); k.box(M.accent, 1.52, .08, 1.02, 0, .12, 0); for (let i = 0; i < 5; i++) k.cyl(M.alu, .06, .06, .16, 10, -.5 + i * .25, 0, .56, PI / 2); }],
@@ -499,7 +499,7 @@ CC.buildShip = function (id, o) {
     const g = plateCanvas.getContext('2d'), hex = '#' + ('000000' + a.color.toString(16)).slice(-6);
     g.clearRect(0, 0, 512, 128); g.fillStyle = 'rgba(12,14,18,.92)'; g.fillRect(0, 0, 512, 128); g.fillStyle = hex; g.fillRect(0, 0, 14, 128); g.fillRect(0, 118, 512, 10);
     g.textBaseline = 'middle'; g.fillStyle = '#f2f4f6'; g.font = '900 84px "Big Shoulders Display", "Arial Narrow", Impact, sans-serif'; g.textAlign = 'left'; g.fillText(lv.name || 'CHIRP', 34, 62, 330);
-    g.fillStyle = hex; g.textAlign = 'right'; g.fillText(lv.num || '01', 496, 62, 120);
+    g.fillStyle = hex; g.textAlign = 'right'; g.fillText(lv.num || '02', 496, 62, 120);
     plateTex.needsUpdate = true;
   };
   S.wingKind = (o && o.wing) || null;

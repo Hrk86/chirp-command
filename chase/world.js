@@ -25,13 +25,15 @@ const K = CC.K = {
   V0: 150, V_SURGE: 58,                // cruise speed at the start; extra speed while the thruster fires
   SW_OFF: 10, SW_HALF: 9,              // radar swath: offset right of the ground track, half width
   SW_NEAR: 31, SW_FAR: 103,            // swath reach ahead of the satellite
-  START_GAP: 200, FINAL_GAP: 36, LOST_GAP: 560,
+  START_GAP: 200, FINAL_GAP: 36, LOST_GAP: 560, LAST_GAP: 500,
   DWELL: 1.2,                          // seconds of beam on the bogey to tag it
   CHARGE_T: .6,                        // seconds for the power needle to swing from empty to full
   GATE_R: 9.5,                         // how close to the centre of the downlink ring counts as through
   COUNT_T: 2.4
 };
 K.SPHERE = TAU * K.R;
+K.W = 1;                               // how wide the corridor is, as a multiple of the original 40 km either side
+CC.setField = w => { K.W = w; K.XMAX = 40 * w; K.LATV = 50 * (w > 1 ? w * .95 : 1); };   // a wider field is crossed at nearly the same pace: sideways speed grows with it
 K.LAP = K.SPHERE;                      // one orbit of ground track: once round the globe, about a minute
 K.LEG = K.LAP / 2;                     // from one ground station to the next. The difficulty steps up every leg
 K.BAND = Math.PI / 3;                  // width of the mapped band, in radians
@@ -41,8 +43,9 @@ CC.PTS = { A: 300, B: 200, C: 100 };
 /* The power needle. Green is grade A, the amber shoulders are B, too little is noisy and too much saturates. */
 CC.ZONE = { a0: .58, a1: .86, b0: .36, b1: .96 };   // the live band; game.js moves it with the ground, the orbit and the mode
 CC.ZONE0 = { a0: .58, a1: .86 };                    // the band your loadout gives on mid-bright ground
-/* Exposure: bright scenes saturate and dark scenes sink into the noise, so the green band sits lower or higher on the needle. -1 bright, +1 dark, otherwise mid. */
-CC.EXPO = { vessel: -1, darkship: -1, port: -1, city: -1, town: -1, spill: 1, flood: 1 };
+/* Exposure: bright scenes saturate and dark scenes sink into the noise, so the green band sits lower or higher on the needle. -1 bright, +1 dark, otherwise mid.
+   This is the class; game.js places each scene somewhere of its own inside it (sceneEv), and lets the band move over open water. */
+CC.EXPO = { vessel: -1, darkship: -1, port: -1, city: -1, town: -1, cyclone: -1, volcano: -1, spill: 1, flood: 1 };   // storm-roughened sea and rough lava scatter a lot back; flat water mirrors the pulse away
 CC.expoOf = (type, s) => { const e = CC.EXPO[type]; if (e !== undefined) return e; const b = CC.biome(frac(s / K.LAP)); return b === 'ice' ? -1 : b === 'desert' ? 1 : 0; };
 /* Imaging modes. Strip is the standard pass. Spot stares at one small scene for detail. Scan sweeps a wide strip and takes everything in it, coarsely. */
 CC.MODES = ['strip', 'spot', 'scan'];
@@ -75,6 +78,7 @@ CC.FACTS = {
   flood:    { name: 'Flood extent',   fact: 'Calm floodwater reflects the pulse away, so flooded ground turns black, even under full cloud.' },
   fire:     { name: 'Wildfire',       fact: 'Smoke hides the ground from cameras. Radar passes through it and maps the burn scar while the fire is still going.' },
   port:     { name: 'Port',           fact: 'Cranes, containers and ships are metal with sharp corners, which bounce a radar pulse straight back. A port is one of the brightest things a radar sees.' },
+  phase:    { name: 'Interferogram',  fact: 'A radar echo carries its phase: where in the wave it was when it came back. Image one place twice from the same lane and subtract the phases. Every full turn of the colours is ground that moved 1.5 cm toward or away from the satellite between the two passes. Game licence: here the second pass comes one orbit later. A real satellite is back in the same lane after a day at best.' },
   change:   { name: 'Change map',     fact: 'Two radar images taken from the same point in the orbit line up pixel for pixel. Compare them and only what changed is left: a ship that sailed, a new building, a flooded field.' },
   volcano:  { name: 'Volcano',        fact: 'Ash hides an eruption from cameras for days. Radar maps the fresh lava through it and shows how far the ground has swollen.' },
   town:     { name: 'Town',           fact: 'Two radar images from the same lane cancel wherever nothing moved. A roof that is in the first and missing from the second is counted as lost, through ash, smoke and night.' },
@@ -101,19 +105,25 @@ CC.baseLevel = function (n) {
     stalkers: n < 5 ? 0 : n < 9 ? 1 : 2,
     drift: 4 + (n - 1) * 3.2,                               // how fast the bogey pulls away while you coast; it never stops growing
     speed: Math.min(1.5, 1 + (n - 1) * .04),
-    expo: n >= 2,                                           // from the second leg the ground decides where the green band sits
+    expo: true,                                             // the ground decides where the green band sits (the first two missions switch this off)
     spot: n < 3 ? 0 : n < 7 ? 1 : 2,                        // markers that want Spot mode
     scan: n < 4 ? 0 : n < 8 ? 1 : 2,                        // clusters that want Scan mode
     rfn: 1, rfNoise: 2, rfCrowd: 5,             // transmitters: one that answers the bogey, two ordinary ones you could image by mistake, and a crowd of others off your track. Only a listening wingman hears any of them
     dark: 'sea',                                            // outside the missions, a cluster over water is a search box with one hull that is not transmitting
     chargeT: Math.max(.4, .6 - (n - 1) * .018),             // the needle swings faster every leg
     band: Math.max(.72, 1 - (n - 1) * .03),                 // and its green band narrows
+    wob: n < 3 ? 0 : Math.min(.07, .028 + (n - 3) * .007), // over open water the band does not stand still, and less so every leg
     sites: ['port'], siteFrom: 2                            // the port is a watch site from the second orbit on
   };
 };
 /* A mission swaps in its own level table through the hook; everything else reads CC.level. */
 /* Free play only asks for what the story has already taught: Spot, Scan, search boxes and watch sites join in as their missions are won. */
-CC.level = n => { if (CC.levelHook) return CC.levelHook(n, CC.baseLevel); const lv = CC.baseLevel(n), s = CC.store, has = id => !CC.has || CC.has(s, id); if (!has('spot')) lv.spot = 0; if (!has('scan')) lv.scan = 0; if (!has('dark')) lv.dark = false; if (!has('sites')) lv.sites = []; return lv; };
+CC.OPS_DRIFT = [9, 1];   // Operations is the runner: the bogey pulls harder there than the level table says, and from the first leg (the first number is added, the second multiplies), so a careless run ends in about a minute
+CC.level = n => { if (CC.levelHook) return CC.levelHook(n, CC.baseLevel); const lv = CC.baseLevel(n), s = CC.store, has = id => !CC.has || CC.has(s, id); if (!has('spot')) lv.spot = 0; if (!has('scan')) lv.scan = 0; if (!has('dark')) lv.dark = false; if (!has('sites')) lv.sites = [];
+  if (has('convoy') && n >= 3 && n % 3 === 0) lv.convoys = 1; if (has('mobile') && n >= 4 && n % 4 === 0) lv.mobile = 3;   // what the missions Column and Relay taught comes back as kinds of order
+  lv.drift = lv.drift * CC.OPS_DRIFT[1] + CC.OPS_DRIFT[0];
+  if (has('walls') && n >= 7) Object.assign(lv, { intN: 3, intWall: 13, intCommit: .6, intHome: 34 });   // and from orbit 4 the interceptors come abreast, as in Head-on
+  return lv; };
 
 /* ---------- campaign: seven short missions, each about one thing. goal() says how far along you are; stars() rates a win ---------- */
 {
@@ -132,7 +142,7 @@ CC.level = n => { if (CC.levelHook) return CC.levelHook(n, CC.baseLevel); const 
       goal: G => ({ n: Math.max(G.ringBest, G.board.length), of: 4, done: G.ringBest >= 4 }),
       stars: G => G.ringBest >= 7 ? 3 : G.ringBest >= 6 ? 2 : 1 },
     { name: 'Light and dark', short: 'Take 4 grade A images', three: 'Three stars: do it before the first ground station.',
-      brief: 'The ground decides the chirp. Bright scenes (ships, ice) need a short one, dark scenes (oil slicks, floods, desert sand) a long one. Watch the green band slide as each marker comes in.',
+      brief: 'The ground decides the chirp. Bright scenes (ships, ice) need a short one, dark scenes (oil slicks, floods, desert sand) a long one. No two scenes are equally bright: watch the green band slide as each marker comes in, and read the line under CHIRP.',
       level: (n, base) => Object.assign(base(1), plainRun, { expo: true, targets: 9 }), legs: 3,
       goal: G => { const a = imgs(G).filter(i => i.grade === 'A').length; return { n: a, of: 4, done: a >= 4 }; },
       stars: G => G.leg <= 1 ? 3 : G.leg <= 2 ? 2 : 1 },
@@ -212,6 +222,12 @@ CC.ACT1 = [
       brief: 'One image of the site shows nothing. Two do. Orbit 1: image the dispersal site in the desert. Orbit 2: image it again from the same lane, with the middle of your swath on the cyan ring. The two images are compared, a violet marker appears ahead where a launcher has arrived: switch to SPOT and stare at it. Twice.',
       level: (n, base) => Object.assign(base(Math.min(n + 1, 3)), { events: [], sites: ['field'], siteFrom: 1, angle: true, modes: true, drift: 5, spot: 0, scan: 0 }), legs: 10,
       goal: G => ({ n: G.launchers, of: 2, done: G.launchers >= 2 }), stars: G => G.offAngle === 0 ? 3 : G.offAngle === 1 ? 2 : 1 },
+    { name: 'Millimetres', insar: true, short: 'Take 3 interferograms, one of them of the desert site', three: 'Three stars: all three with clean rings, inside two orbits.',
+      brief: 'Orbit 1: image the amber markers over land as usual, the desert site among them. Orbit 2: a dashed line shows the lane you just flew, and a REPEAT PASS marker stands where a good image was taken over land. Stay on the line and image the place again. The small picture over the marker shows what you would get: stripes mean you are off the line.',
+      level: (n, base) => Object.assign(base(2), quiet, { insar: true, dry: true, targets: 9, drift: 5, shed: n > 2 ? 2.6 : 0 }), legs: 8,   // the first orbit is left in peace: it is the one the second is measured against
+      now: G => G.orbit < 2 ? 'Image the markers over land' : G.phaseSite ? 'Fly the dashed line: repeat passes' : 'Fly the dashed line to the desert site',
+      goal: G => { const site = G.phaseSite ? 1 : 0, n = Math.min(2, (G.phaseN || 0) - site) + site; return { n, of: 3, done: n >= 3 }; },
+      stars: G => (G.phaseClean || 0) >= 3 && G.leg <= 4 ? 3 : (G.phaseClean || 0) >= 2 ? 2 : 1 },
     { name: 'Column', short: 'Image 6 moving vehicles', three: 'Three stars: three of them at grade A.',
       brief: 'These markers slide sideways while you approach. Put the swath where they will be, not where they are. One SCAN sweep can take a whole column.',
       level: (n, base) => Object.assign(base(3), quiet, { convoys: 2, scan: 0, expo: false, ints: 1 }), legs: 4,
@@ -261,51 +277,142 @@ CC.ACT1 = [
       after: 'The change map shows cargo that arrives between passes and is gone by the next. Long cargo.' }],
     ['Hide and seek', { day: 19, client: 'someone who did not give a name', scene: .262, story: 'The long cargo went inland. There is a dispersal site in the desert: earth walls, nets, tracks. One image tells you nothing. Two from exactly the same lane tell you which position filled.',
       after: 'Two launchers, found by subtraction. Both were moved the night after the object changed orbit. We have stopped calling that a coincidence.' }],
+    ['Millimetres', { day: 20, client: 'the same someone', scene: .262, story: 'The images from the desert show trucks leaving the site every night, loaded with earth. Nobody has seen a hole. A radar echo also carries its phase: fly the same orbit twice, image the same ground, and the two echoes interfere. Every ring of colour is a centimetre and a half that the ground moved in between. If somebody is digging, the ground will say so.',
+      after: 'Three interferograms. Two show desert doing what desert does, which is nothing. The third has rings beside the earth walls: the ground there sank by centimetres between two passes. Nothing was added to the site. Something is being taken out from under it.' }],
     ['Column', { day: 21, client: 'the same someone', scene: .33, story: 'A convoy is moving between sites and will not keep still for you. In your image the vehicles will sit beside their road instead of on it. That is physics, not a mistake.',
       after: 'The convoy changed road twice, both times just after the object passed over. Somebody is giving directions from orbit.',
-      summary: 'End of Act 2. Known: ships go quiet under it, it listens at the polar station, and what they unload ends up in the desert on roads it chooses. Not known: its name. That takes proof.' }]
+      summary: 'End of Act 2. Known: ships go quiet under it, it listens at the polar station, and what they unload ends up in the desert, some of it under the desert, on roads it chooses. Not known: its name. That takes proof.' }]
   ];
   CC.ACT1.forEach((a, i) => Object.assign(M[i], a, { act: 1 }));
   ACT2.forEach(([n, o]) => Object.assign(by(n), o, { act: 2 })); ACT3.forEach(([n, o]) => Object.assign(by(n), o, { act: 3 }));
   /* The epilogue. The first object came down; the ones after it did not wait long. These three are set after the case is closed. */
-  Object.assign(by('Head-on'), { epi: true, day: 43, client: 'the insurer', scene: .58, story: 'Object 61702 burned up twelve days ago. The one that turned up afterwards has been in orbit a fortnight and already has an escort. They come at you three abreast and choose their lines late. The insurer would like to know whether this is going to be a regular thing.',
+  Object.assign(by('Head-on'), { epi: true, day: 53, client: 'the insurer', scene: .58, story: 'Object 61702 burned up twelve days ago. The one that turned up afterwards has been ahead of you ever since and already has an escort. They come at you three abreast and choose their lines late. The insurer would like to know whether this is going to be a regular thing.',
     after: 'A whole orbit with company, and the contact held. The insurer has stopped asking and started a spreadsheet.' });
-  Object.assign(by('Ash'), { epi: true, day: 47, client: 'a volcano observatory, then civil protection', scene: .33, story: 'Ordinary work, for once. A volcano observatory orders the same image every month and has filed forty years of nothing. There is a town at the foot of the mountain. The new object is overhead while we take the picture. It seems to like what we like.',
+  Object.assign(by('Ash'), { epi: true, day: 57, client: 'a volcano observatory, then civil protection', scene: .33, story: 'Ordinary work, for once. A volcano observatory orders the same image every month and has filed forty years of nothing. There is a town at the foot of the mountain. The new object is overhead while we take the picture. It seems to like what we like.',
     after: 'The damage map reached civil protection eleven minutes after the pass. The town had been empty since our second orbit, which is what the second orbit was for. The object watched all three. We have stopped finding that surprising, which is its own problem.' });
-  Object.assign(by('The long chase'), { epi: true, day: 52, client: 'the catalogue, again', scene: .4, story: 'Same method as last time: three looks in one flight, and the catalogue has to write a second card. This one has read our report on the first one. It starts where the other left off.',
+  Object.assign(by('The long chase'), { epi: true, day: 62, client: 'the catalogue, again', scene: .4, story: 'Same method as last time: three looks in one flight, and the catalogue has to write a second card. This one has read our report on the first one. It starts where the other left off.',
     after: 'Three looks. The catalogue has entered it as BOGEY 2. Nobody has claimed this one either. Somewhere, somebody is building a third.' });
   CC.OLD_ORDER = M.slice(0, 11).map(m => m.name);   // the order saved stars were recorded in before the acts existed
   CC.V4_ORDER = ['First light', 'Downlink', 'Light and dark', 'Storm chaser'].concat(ACT2.map(a => a[0]), ['Head-on', 'Ash', 'The long chase']);   // the order stars were saved in (Ash stands where Night shift stood) before Act 3
   const order = ['First light', 'Downlink', 'Light and dark', 'Storm chaser'].concat(ACT2.map(a => a[0]), ACT3.map(a => a[0]), ['Head-on', 'Ash', 'The long chase']);
+  CC.V5_ORDER = order.filter(n => n !== 'Millimetres');   // the order stars were saved in before Millimetres went into Act 2; it also keeps every older mission on the course it always had
   CC.MISSIONS = order.map(by);
-  CC.ACTS = { 0: 'Act 1 · First light', 4: 'Act 2 · The pattern', 12: 'Act 3 · The proof', 16: 'Epilogue · The next one' };
+  CC.ACTS = { 0: 'Act 1 · First light', 4: 'Act 2 · The pattern' }; CC.ACTS[4 + ACT2.length] = 'Act 3 · The proof'; CC.ACTS[4 + ACT2.length + ACT3.length] = 'Epilogue · The next one';
 }
-/* The case file: one page per thing learned. test() reads the save: campaign stars and career totals. */
+/* ---------- the campaign as it is flown: twelve missions in three acts. The twenty above stay as building blocks: eight of them fold into the twelve,
+   and what they taught turns up in Operations as a kind of order. Each mission has one moment that is shown in flight instead of told in the briefing.
+   A briefing is one line of story and one line of task, about forty words together. ---------- */
+{
+  const ALL = CC.MISSIONS, by = n => ALL.find(m => m.name === n), rank = { C: 1, B: 2, A: 3 }, imgs = G => G.shots.filter(i => i.type !== 'bogey'), st = () => CC.G || {};
+  const quiet = { events: [], sites: [], spot: 0, scan: 0, expo: true }, plainRun = { events: [], expo: false, spot: 0, scan: 0, sites: [] };
+  CC.ALL_MISSIONS = ALL; CC.V6_ORDER = ALL.map(m => m.name);   // the order stars were saved in while there were twenty
+  const T = [
+    ['First light', 1, { day: 1, client: 'a logistics firm', scene: .92, beat: 'ring', legs: 3, short: 'Deliver 3 images', three: 'Three stars: three of them at grade A.',
+      story: 'CHIRP-02 is on station. The insurer wrote \u201cdebris\u201d on the form. There is an object 200 km ahead that is in no catalogue. It is probably nothing.',
+      brief: 'Take three images and fly through the green ring to deliver them.',
+      after: 'Three images on the ground. The object crossed the station\u2019s beam eleven seconds before you did. The station logged it as noise.',
+      level: (n, base) => Object.assign(base(1), plainRun),
+      now: G => G.board.length >= 3 ? 'Through the green ring' : 'Take 3 images',
+      goal: G => { const done = G.ringBest >= 3; return { n: done ? 4 : Math.min(3, G.board.length), of: 4, done }; },
+      stars: G => { const a = G.delivered.filter(i => i.grade === 'A').length; return a >= 3 ? 3 : a >= 2 ? 2 : 1; } }],
+    ['Light and dark', 1, { day: 3, client: 'the insurer, as a customer', scene: .135, beat: 'hop',
+      story: 'The insurer is now a customer and wants its flood plains sharp. The object is still ahead. The catalogue has no record of it and no interest.',
+      brief: 'Bright ground: short hold. Dark ground: long hold. Take four grade A images.',
+      after: 'Four sharp images. The object changed orbit twice while you took them. The insurer has thanked us for our letter.' }],
+    ['Storm chaser', 1, { day: 5, client: 'civil protection', scene: .07, beat: 'drop',
+      story: 'A hurricane is coming ashore and nobody can see under the cloud. Radar can. Civil protection wants the eye before landfall.',
+      brief: 'Image the eye and bring it home through the ring. Expect company.',
+      after: 'The eye is on the ground. Over it, the object left wreckage in your lane. The insurer says this proves there is debris up there.',
+      summary: 'End of Act 1. It keeps station ahead of us, uses our ground station, changes orbit when it likes, and litters. The form still says debris.' }],
+    ['Tag', 2, { day: 8, client: 'ourselves', scene: .30,
+      story: 'If the insurer wants proof, we will take its picture. Nobody has asked us to. Nobody has said no.',
+      brief: 'Image markers to close the gap. Inside 36 km press TAG and hold the beam on the bogey.',
+      after: 'One radar image, coarse. A body, two wings, and something folded at its side. The catalogue calls it interesting and has opened a ticket.' }],
+    ['Dark fleet', 2, { day: 12, client: 'the coast guard', scene: .6, legs: 8, short: 'Identify 2 dark vessels', three: 'Three stars: both inside two orbits.',
+      story: 'Ships keep switching off their transponders in the same waters. We checked the dates. They are the days the object passes overhead.',
+      brief: 'SCAN a search box to find the hull with no name. One orbit later, SPOT it where you found it. Find two.',
+      after: 'Two ships with no names, both where the object had just been. Under it, transponders go quiet.',
+      level: (n, base) => n === 1 ? Object.assign(base(2), plainRun, { expo: true, spot: 3, targets: 8, modes: true }) : Object.assign(base(3), quiet, { scan: 2, dark: true, modes: true, ints: n > 4 ? 1 : 0, shed: n > 4 ? 2.4 : 0 }),   // half an orbit of Spot practice, then search boxes. One satellite cannot look twice in one pass: what a Scan finds is Spotted one orbit later
+      now: G => G.leg <= 1 ? 'SPOT the violet squares' : (G.darkFound || 0) > G.darkId ? 'SPOT the dark hull' : 'SCAN the search boxes',
+      goal: G => ({ n: G.darkId, of: 2, done: G.darkId >= 2 }), stars: G => G.leg <= 4 ? 3 : G.leg <= 6 ? 2 : 1 }],
+    ['Change watch', 2, { day: 16, client: 'a port authority, quietly', scene: .148, legs: 10, short: 'Find the change at the port, then image 3 trucks', three: 'Three stars: the change map at grade A.',
+      story: 'One port has a night shift that is not in its own records. The port authority would like to know what it unloads, without asking.',
+      brief: 'SPOT the port on two orbits from the same lane. Then image three of the trucks that leave.',
+      after: 'Long cargo on the quay that was not there an orbit earlier, and a column of trucks taking it inland. The object was overhead for both.',
+      level: (n, base) => Object.assign(base(Math.min(n + 1, 3)), { events: [], sites: ['port'], siteFrom: 1, drift: 7 }, (st().changes || 0) >= 1 ? { convoys: 1, sites: [] } : {}),   // once the change is on file, what is left of the mission is the column
+      now: G => G.changes < 1 ? (G.sites.port ? 'SPOT the port again, same lane' : 'SPOT the port') : 'Image the trucks',
+      goal: G => { const n = Math.min(1, G.changes) + Math.min(3, G.moved); return { n, of: 4, done: G.changes >= 1 && G.moved >= 3 }; },
+      stars: G => Math.max(1, G.shots.reduce((m, i) => i.type === 'change' ? Math.max(m, rank[i.grade]) : m, 0)) }],
+    ['Hide and seek', 2, { day: 19, client: 'someone who did not give a name', scene: .262, legs: 10, short: 'Find the launcher', three: 'Three stars: every pass from the same lane.',
+      story: 'The trucks ended up in the desert. What they carried is parked under nets, and it moves when nobody is looking.',
+      brief: 'SPOT the site each orbit from the same lane. When a position fills, SPOT it on the next orbit.',
+      after: 'A launcher, long as two trucks, backing under its net while you watched. It did not hurry. It knew when you would be gone.',
+      goal: G => ({ n: G.launchers, of: 1, done: G.launchers >= 1 }) }],
+    ['Millimetres', 2, { day: 20, client: 'the same someone', scene: .262, seedI: 51,   // the course it has flown since it was added
+      story: 'Every night trucks leave the desert site loaded with earth. Nobody has seen a hole. Radar can measure ground that moved by millimetres.',
+      brief: 'Orbit 1: image the markers over land. Orbit 2: fly the dashed line and image them again.',
+      after: 'Rings beside the earth walls: the ground there is sinking. Nothing was added. Something is being taken out, and kept underneath.' }],
+    ['Ash', 2, { day: 23, client: 'a volcano observatory, then civil protection', scene: .33,
+      story: 'A volcano that has done nothing for forty years is on the monthly list. This is the monthly image.',
+      brief: 'Image the volcano. If anything changes, SPOT what is asked for, and the town twice from the same lane.',
+      after: 'The damage map was on the ground before the ash settled, and the town was moved in time. The object was overhead on every pass and helped nobody.',
+      summary: 'End of Act 2. Ships go quiet under it, cargo moves at night, launchers hide in the desert, and the ground there is hollow. So far only we know.' }],
+    ['Two witnesses', 3, { from: 'Fingerprint', day: 26, client: 'a regulator, and a ministry through a law firm', scene: .33, wing: 'sigint', wing2: 'optical', legs: 10, short: 'Image 3 of its transmitters, then bring 3 photographs', three: 'Three stars: no ordinary transmitter imaged by mistake.',
+      story: 'Our images convince us. They do not convince a ministry. Two operators will fly with us: one listens, one carries a camera.',
+      brief: 'Image three transmitters the listener links to the bogey. Then bring back three photographs.',
+      after: 'Transmitters that speak only when it is overhead, and a photograph of each. The photographs went to everyone on Thursday.',
+      level: (n, base) => (st().upN || 0) >= 3 ? Object.assign(base(3), quiet, { ints: 1, targets: 10 }) : Object.assign(base(3), quiet, { rfOn: true, rfn: 3, rfNoise: 5, rfCrowd: 16, targets: 5, ints: n > 2 ? 1 : 0 }),
+      now: G => G.upN < 3 ? 'Image the transmitters linked to the bogey' : 'Photographs: image markers in daylight',
+      goal: G => { const ph = G.shots.filter(i => i.mode === 'optical').length, n = Math.min(3, G.upN) + (G.upN >= 3 ? Math.min(3, ph) : 0); return { n, of: 6, done: n >= 6 }; },
+      stars: G => G.falseLeads === 0 ? 3 : G.falseLeads <= 1 ? 2 : 1 }],
+    ['It has noticed', 3, { day: 28, client: 'everyone who received the photographs', scene: .58,
+      story: 'The photographs went out on Thursday. On Friday something left the object\u2019s side and dropped behind us. We have met it before.',
+      brief: 'Deliver twelve good images. When the rear warning flashes, sidestep.',
+      after: 'Twelve images down and CHIRP-02 in one piece. The insurer has asked whether the thing behind us is the debris. We have said yes.',
+      level: (n, base) => Object.assign(base(Math.min(n + 2, 5)), quiet, { stalkers: 1, ints: 2, targets: 9 }, n >= 3 ? { intN: 3, intWall: 13, intCommit: .6, intHome: 34 } : {}) }],   // from the second orbit they come abreast, as in Head-on
+    ['Its name', 3, { day: 30, client: 'the catalogue', scene: .4, tricks: true, finale: true, legs: 14, slow: false,
+      story: 'The catalogue will give it a number for three radar images from one pass. It will not sit still for them.',
+      brief: 'Tag the bogey three times. It answers each tag with something new.',
+      after: 'The catalogue has given it a number. The insurer has reclassified the loss of CHIRP-01 as \u201cthird party\u201d. The excess still applies.',
+      summary: 'Since Tuesday there is another object 200 km ahead of you. It is in no catalogue. Operations is where it lives.' }]
+  ];
+  CC.MISSIONS = T.map(([name, act, o]) => { const src = by(o.from || name), m = Object.assign({}, src, o, { name, act }); delete m.epi; delete m.from; if (!o.summary) delete m.summary; if (!o.beat) delete m.beat; return m; });
+  CC.ACTS = { 0: 'Act 1 \u00b7 Debris', 3: 'Act 2 \u00b7 The pattern', 9: 'Act 3 \u00b7 The proof' };
+  CC.SEED_AS = { 'Two witnesses': 'Fingerprint' };   // which old course a renamed mission flies
+  /* how a save with twenty missions becomes one with twelve: a mission counts as flown when everything folded into it was */
+  CC.FROM20 = { 'Two witnesses': ['Fingerprint', 'Daylight'] };
+  CC.HAD20 = { ops: 'Downlink', shop: 'Downlink', tag: 'Tag', damage: 'Storm chaser', spot: 'Spotlight', scan: 'Wide area', dark: 'Dark fleet', wing: 'Dark fleet', sites: 'Change watch', insar: 'Millimetres', fleet: 'Its name', mobile: 'Relay', convoy: 'Column', walls: 'Head-on' };   // what each of those missions had opened in free play
+}
+/* The case file, now the claim file: one page per thing learned, each a piece of evidence against the word “debris”. test() reads the save: campaign stars and career totals. */
 {
   const won = n => s => s.camp[CC.MISSIONS.findIndex(m => m.name === n)] > 0, day = n => CC.MISSIONS.find(m => m.name === n).day;
   CC.FILE = [
+  { id: 'loss', t: 'CHIRP-01', line: 'Lost after 212 days in orbit: three hits from behind in four seconds, and one frame from the rear camera. The insurer wrote “debris”. This file exists to change that word.', how: 'Fly the first pass.', test: s => !!s.intro, replay: true },
   { id: 'sight', t: 'First sighting', day: day('First light'), line: 'An object about 200 km ahead in your orbit. In no catalogue. Could be a spent rocket stage. Spent stages do not usually keep their distance.', how: 'Finish First light.', test: won('First light') },
-  { id: 'station', t: 'It likes your ground station', day: day('Downlink'), line: 'It flew through the polar station\'s beam just ahead of you. No downlink was logged. Either nobody was listening, or it was.', how: 'Finish Downlink.', test: won('Downlink') },
+  { id: 'station', t: 'It likes your ground station', day: day('First light'), line: 'It flew through the polar station\'s beam just ahead of you. No downlink was logged. Either nobody was listening, or it was.', how: 'Finish First light.', test: won('First light') },
   { id: 'moves', t: 'It manoeuvres', day: day('Light and dark'), line: 'Two orbit changes in one day. That takes fuel, and somebody to decide.', how: 'Finish Light and dark.', test: won('Light and dark') },
   { id: 'debris', t: 'It sheds wreckage', day: day('Storm chaser'), line: 'Over the hurricane it left pieces behind: panel, foil, a tank. Possibly careless. Every piece was in your lane.', how: 'Finish Storm chaser.', test: won('Storm chaser') },
   { id: 'isar1', t: 'Radar image, coarse', line: 'Inverse SAR: the target\'s own motion builds the picture. A body and two wings. That describes most satellites and all dragonflies.', how: 'Tag the bogey once.', test: s => s.career.tags >= 1 },
   { id: 'jam', t: 'It jams', line: 'Once tagged, it floods your receiver whenever you get close. It knows your frequency. Nobody told it.', how: 'Tag the bogey 3 times in all.', test: s => s.career.tags >= 3 },
-  { id: 'decoy', t: 'It plants decoys', line: 'False markers that flicker. Whoever built this has read a tasking order before.', how: 'Tag it twice in one run.', test: s => (s.career.runTags || 0) >= 2 },
+  { id: 'decoy', t: 'It plants decoys', line: 'False markers that flicker. Whoever built this has seen an order book before.', how: 'Tag it twice in one run.', test: s => (s.career.runTags || 0) >= 2 },
   { id: 'dark', t: 'It goes dark', line: 'On the night side its lights go out. Radar does not mind. It seems not to know that yet.', how: 'Tag it 3 times in one run.', test: s => (s.career.runTags || 0) >= 3 },
   { id: 'escort', t: 'It has company', line: 'Small, fast, head-on, and very interested in the exact place you are about to be.', how: 'Reach orbit 2.', test: s => s.career.bestOrbit >= 2 },
   { id: 'stalker', t: 'Something follows you', line: 'An inspector with arms. It keeps behind you and waits for you to be busy.', how: 'Reach orbit 3.', test: s => s.career.bestOrbit >= 3 },
   { id: 'isar3', t: 'Radar image, sharp', line: 'Four looks in one run. Antennas, a seeker, a mast. Sharp enough to compare with a brochure, if anyone admitted to printing one.', how: 'Tag it 4 times in one run.', test: s => (s.career.runTags || 0) >= 4 },
   { id: 'quiet', t: 'Ships go quiet under it', day: day('Dark fleet'), line: 'Three ships switched off their transponders within a minute of it rising. Radar found them anyway. It may not know that.', how: 'Finish Dark fleet.', test: won('Dark fleet') },
-  { id: 'listen', t: 'It listens at the polar station', day: day('Relay'), line: 'What went through the polar station was known elsewhere within the hour. The client now brings its own antennas, on trucks. Nothing has leaked since.', how: 'Finish Relay.', test: won('Relay') },
+  { id: 'listen', t: 'It listens at the polar station', day: day('Two witnesses'), line: 'What went through the polar station was known elsewhere within the hour. The client now brings its own antennas, on trucks. Nothing has leaked since.', how: 'Finish Two witnesses.', test: won('Two witnesses') },
   { id: 'port', t: 'Something is unloaded at night', day: day('Change watch'), line: 'The change map of the port shows cargo that arrives between passes and is gone by the next. Long cargo.', how: 'Finish Change watch.', test: won('Change watch') },
   { id: 'cargo', t: 'The cargo', day: day('Hide and seek'), line: 'Long vehicles in the desert that were not there one orbit earlier. The same length as the cargo on the quay.', how: 'Finish Hide and seek.', test: won('Hide and seek') },
-  { id: 'guide', t: 'It gives directions', day: day('Column'), line: 'The convoy changed road twice, both times just after the object passed overhead. It is not watching them. It is working with them.', how: 'Finish Column.', test: won('Column') },
-  { id: 'terminals', t: 'It phones home', day: day('Fingerprint'), line: 'Four transmitters that speak only when it is overhead, and to nobody else. None is on a list of anything. One is on the roof of a customs shed.', how: 'Finish Fingerprint.', test: won('Fingerprint') },
-  { id: 'photo', t: 'A photograph', day: day('Daylight'), line: 'A radar image convinces an analyst. A photograph convinces a minister. We now have both of the same vehicle, taken in the same second.', how: 'Finish Daylight.', test: won('Daylight') },
+  { id: 'dig', t: 'The ground is sinking', day: day('Millimetres'), line: 'Rings in the interferogram beside the earth walls: centimetres of subsidence between two passes, in a desert with no water to pump. Nothing was added to the site. Something is being taken out from under it.', how: 'Finish Millimetres.', test: won('Millimetres') },
+  { id: 'map', t: 'The damage map', day: day('Ash'), line: 'A town under ash, mapped from orbit before the ash had settled. The object was overhead on every pass and helped nobody. This is what the satellite is for.', how: 'Finish Ash.', test: won('Ash') },
+  { id: 'guide', t: 'It gives directions', day: day('Change watch'), line: 'The convoy changed road twice, both times just after the object passed overhead. It is not watching them. It is working with them.', how: 'Finish Change watch.', test: won('Change watch') },
+  { id: 'terminals', t: 'It phones home', day: day('Two witnesses'), line: 'Four transmitters that speak only when it is overhead, and to nobody else. None is on a list of anything. One is on the roof of a customs shed.', how: 'Finish Two witnesses.', test: won('Two witnesses') },
+  { id: 'photo', t: 'A photograph', day: day('Two witnesses'), line: 'A radar image convinces an analyst. A photograph convinces a minister. We now have both of the same vehicle, taken in the same second.', how: 'Finish Two witnesses.', test: won('Two witnesses') },
   { id: 'noticed', t: 'It has noticed', day: day('It has noticed'), line: 'The inspector came for us the day the photographs went out. Closest approach: 40 metres. Twelve images reached the ground anyway.', how: 'Finish It has noticed.', test: won('It has noticed') },
   { id: 'name', t: 'Its name', day: day('Its name'), line: 'Nobody claimed it. The catalogue needed a word for the box and took the one from our logs. Object 61702. Common name: BOGEY.', how: 'Finish Its name.', test: won('Its name') },
   { id: 'gone', t: 'It came down', day: 41, line: 'Eleven days after publication it lowered its own orbit and burned up over open ocean. Whoever owned it has said nothing. The insurer has asked whether this changes the premium.', how: 'Finish Its name.', test: won('Its name') }
   ];
+  { const at = CC.FILE.map((p, i) => p.day ? i : -1).filter(i => i >= 0), byDay = at.map(i => CC.FILE[i]).sort((p, q) => p.day - q.day); at.forEach((i, k) => { CC.FILE[i] = byDay[k]; }); }   // the dated pages read in the order things happened
 }
 CC.fileFound = s => CC.FILE.filter(e => e.test(s)).map(e => e.id);
 
@@ -627,11 +734,11 @@ CC.sarChip = function (type, grade, seed, saturated, changes, mode, panels, asCa
     const q = rng((seed || 1) * 31 + 977); g.save(); g.scale(k, k);
     const lobe = () => { g.beginPath(); g.moveTo(-6, -6); g.lineTo(34, -6); g.bezierCurveTo(52, 10, 70, 30, 62, 52); g.bezierCurveTo(56, 66, 36, 64, 28, 50); g.bezierCurveTo(18, 34, 2, 30, -6, 26); g.closePath(); };
     g.globalAlpha = .34; g.fillStyle = '#ff465a'; lobe(); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#ff465a'; g.lineWidth = 1.4; lobe(); g.stroke();
-    g.save(); lobe(); g.clip(); g.fillStyle = '#ff465a'; for (let i = 0; i < 34; i++) g.fillRect(4 + q() * 60, 2 + q() * 60, 3.4, 3.4); g.restore();
-    g.strokeStyle = '#5aebff'; g.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const x = 60 + q() * 24, y = 58 + q() * 26; g.strokeRect(x, y, 7, 5); }   // what is new: vehicles and tents on the far side of town
+    g.save(); lobe(); g.clip(); g.fillStyle = '#5aebff'; for (let i = 0; i < 34; i++) g.fillRect(4 + q() * 60, 2 + q() * 60, 3.4, 3.4); g.restore();   // roofs that were there and are not: cyan, as in every change picture
+    g.strokeStyle = '#ff465a'; g.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const x = 60 + q() * 24, y = 58 + q() * 26; g.strokeRect(x, y, 7, 5); }   // what is new: vehicles and tents on the far side of town
     g.restore();
   } else
-  if (changes) {   // a change map: what has appeared since the last pass is boxed in cyan, what has gone in red
+  if (changes) {   // a change map: what has appeared since the last pass is boxed in red, what has gone in cyan
     const q = rng((seed || 1) * 31 + changes * 977); g.save(); g.scale(k, k);
     for (let i = 0; i < 2 + Math.min(changes, 4); i++) {
       const x = 14 + q() * 66, y = 14 + q() * 66, w = 4 + q() * 7, h = 3 + q() * 5, col = q() < .45 ? '#ff465a' : '#5aebff';
@@ -642,6 +749,21 @@ CC.sarChip = function (type, grade, seed, saturated, changes, mode, panels, asCa
   return asCanvas ? c : c.toDataURL('image/png');
 };
 
+/* An interferogram chip: the phase difference of two passes, one turn of the colours per 1.5 cm of ground movement. rings: how many turns the middle of the scene moved;
+   ramp: stripes left over from flying the second pass off the first one's line; noise: how much of the scene no longer lines up at all. */
+CC.phaseChip = function (seed, rings, ramp, noise) {
+  const S = 96, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'), im = g.createImageData(S, S), d = im.data, r = rng((seed || 1) + 17), ax = .8 + .5 * r(), tilt = (r() - .5) * .5, w0 = r() * 6.28;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const qx = (x / S - .5) * 2, qy = (y / S - .5) * 2, ex = qx - .1, ey = (qy + .06) * ax;
+    let ph = .5 + rings * Math.exp(-(ex * ex + ey * ey) * 5) + ramp * 5 * (qx + tilt * qy) + .12 * Math.sin(qx * 2.3 + w0) * Math.cos(qy * 1.9 - w0);
+    const lost = r() < noise * .9; if (lost) ph = r() * 7.3; else ph += (r() - .5) * (.08 + noise * .5);
+    const k = lost ? .5 : 1, i = (y * S + x) * 4;
+    d[i] = 255 * k * (.5 + .5 * Math.cos(6.2832 * ph)); d[i + 1] = 255 * k * (.5 + .5 * Math.cos(6.2832 * (ph + .333))); d[i + 2] = 255 * k * (.5 + .5 * Math.cos(6.2832 * (ph + .667))); d[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return c.toDataURL('image/png');
+};
+
 /* ---------- what flies past in orbit n: targets, the downlink ring, hostile arrivals ---------- */
 CC.buildWorld = buildMaps;
 /* Everything on one leg. Geography keeps its place (port, city, volcano); the storm and the fire follow the weather;
@@ -650,10 +772,11 @@ CC.genLeg = function (n) {
   const lv = CC.level(n), r = rng(1000 + n * 7919 + (CC.seed || 0)), s0 = (n - 1) * K.LEG, P = CC.PLACES, out = { n, targets: [], threats: [] };
   const orbit = Math.ceil(n / 2), half = (n - 1) % 2, o0 = (orbit - 1) * K.LAP;
   const mk = (s, x, type, o) => Object.assign({ s, x, type, ex: CC.expoOf(type, s), event: false, state: null, inSw: false, fx: 0, seed: (r() * 1e9) | 0 }, o);
-  out.ring = { s: s0 + .955 * K.LEG, x: (r() * 2 - 1) * 22, n, id: n * 4, state: null, fx: 0 };
+  out.ring = { s: s0 + .955 * K.LEG, x: (r() * 2 - 1) * 22 * K.W, n, id: n * 4, state: null, fx: 0 };
   /* mobile ground stations: several small dishes along the leg. Each hears you briefly, so it takes three images at most. */
-  out.rings = lv.mobile ? [.2, .45, .7, .955].slice(4 - lv.mobile).map((f, k) => ({ s: s0 + f * K.LEG, x: (r() * 2 - 1) * 20, n, id: n * 4 + k, small: true, cap: 3, state: null, fx: 0 })) : [out.ring];
+  out.rings = lv.mobile ? [.2, .45, .7, .955].slice(4 - lv.mobile).map((f, k) => ({ s: s0 + f * K.LEG, x: (r() * 2 - 1) * 20 * K.W, n, id: n * 4 + k, small: true, cap: 3, state: null, fx: 0 })) : [out.ring];
   out.ring = out.rings[out.rings.length - 1];
+  if (lv.cold) for (const q of out.rings) q.s += 1e7;   // the opening has no ground station in it
   // events on this leg: a mission names them, otherwise they rotate from orbit to orbit
   const here = CC.LEG_EVENTS[half], ev = lv.events ? here.filter(e => lv.events.indexOf(e) >= 0) : half === 0 ? CC.dayEvents(orbit) : here;
   for (const e of ev) { const p = e === 'cyclone' ? CC.stormAt(orbit) : P[e]; out.targets.push(mk(o0 + p.f * K.LAP, p.x, e, { event: true, seed: 7001 + orbit * 13 + CC.EVENTS.indexOf(e) })); }
@@ -664,13 +787,15 @@ CC.genLeg = function (n) {
     if (!A.seen) out.targets.push(mk(vs, P.volcano.x, 'volcano', { event: true, quiet: !A.blown, seed: 7001 + orbit * 13 + 2 }));
     else { if (!A.vent) out.targets.push(mk(vs, P.volcano.x, 'volcano', { need: 'spot', vent: true, clear: 470, wide: 1.5, seed: 7031 + orbit }));   // once the vent is on file, the last orbit belongs to the town
       out.targets.push(mk(ts, P.town.x, 'town', { site: 'town', need: 'spot', clear: 470, wide: 1.5, orbit, seed: 9104 })); } }   // 'clear': no routine order in the run-up, so there is room to change mode and line up
+  if (lv.insar && half === 0) out.targets.push(mk(o0 + P.field.f * K.LAP, P.field.x, 'field', { key: true, seed: 9140 }));   // Millimetres: the desert site is an ordinary order on every orbit, until its repeat pass takes its place
   // routine taskings
-  const kind = (s, x) => { const q = r(), b = CC.biome(frac(s / K.LAP)), land = CC.isLand(s, x); return b === 'ice' ? (land ? 'airfield' : 'vessel') : land ? (b === 'desert' || q < .55 ? 'airfield' : 'flood') : (q < .78 ? 'vessel' : 'spill'); };
-  const plain = []; let px = (r() * 2 - 1) * 12;
-  for (let i = 0, tries = 0; i < lv.targets && tries < 400; tries++) {
+  const kind = (s, x) => { const q = r(), b = CC.biome(frac(s / K.LAP)), land = CC.isLand(s, x); return b === 'ice' ? (land ? 'airfield' : 'vessel') : land ? (b === 'desert' || q < .55 || lv.dry ? 'airfield' : 'flood') : (q < .78 ? 'vessel' : 'spill'); };
+  const plain = [], FW = K.W; let px = (r() * 2 - 1) * 12 * FW;
+  if (lv.cold && n === 1) [[640, 10], [1520, 27], [2380, -5]].forEach(([d, x]) => { const t = mk(s0 + d, x, kind(s0 + d, x)); out.targets.push(t); plain.push(t); });   // the opening: three markers, the first dead ahead, then one to each side
+  for (let i = 0, tries = 0; i < (lv.cold ? 0 : lv.targets) && tries < 400; tries++) {
     const lo = n === 1 ? .07 : .03, s = s0 + (lo + (.91 - lo) * r()) * K.LEG;
     if (out.targets.some(t => Math.abs(t.s - s) < (t.event || t.site ? 300 : 235) || (t.clear && t.s - s > 0 && t.s - s < t.clear))) continue;
-    let x = px; for (let k = 0; k < 8; k++) { x = clamp(px + (r() * 2 - 1) * 32, -26, 42); if (Math.abs(x - px) > 8) break; }
+    let x = px; for (let k = 0; k < 8; k++) { x = clamp(px + (r() * 2 - 1) * 32 * FW, 8 - 34 * FW, 8 + 34 * FW); if (Math.abs(x - px) > 8) break; }
     px = x; const t = mk(s, x, kind(s, x)); out.targets.push(t); plain.push(t); i++;
   }
   plain.sort((a, b) => a.s - b.s);
@@ -678,7 +803,7 @@ CC.genLeg = function (n) {
      A few answer the bogey ('up'): those are the ones worth an image. */
   { const on = !CC.levelHook || lv.rfOn, kinds = []; for (let i = 0; i < (on ? lv.rfn || 0 : 0); i++) kinds.push('up'); for (let i = 0; i < (on ? lv.rfNoise || 0 : 0); i++) kinds.push('any');
     for (let i = 0, tries = 0; i < kinds.length && tries < 90; tries++) {
-      const s = s0 + (.1 + .8 * r()) * K.LEG, x = (r() * 2 - 1) * 26 + 8;
+      const s = s0 + (.1 + .8 * r()) * K.LEG, x = (r() * 2 - 1) * 26 * K.W + 8;
       if (out.targets.some(t => Math.abs(t.s - s) < (kinds[i] === 'up' ? 190 : 150))) continue;
       const kind = kinds[i] === 'up' ? 'up' : CC.isLand(s, x) ? (r() < .5 ? 'atc' : 'tv') : 'nav';
       out.targets.push(mk(s, x, 'emitter', { rf: true, ex: 0, rfk: kind })); i++;
@@ -691,7 +816,7 @@ CC.genLeg = function (n) {
   for (let i = 0; i < (lv.scan || 0) && plain.length > 2; i++) {   // a cluster: three small markers side by side, one Scan chirp takes them all
     let at = 1 + (r() * (plain.length - 1) | 0);
     if (lv.dark === true || (lv.dark === 'sea' && !CC.levelHook)) { const wet = plain.map((p, j) => j).filter(j => j > 0 && !CC.isLand(plain[j].s, plain[j].x)); if (wet.length) at = wet[r() * wet.length | 0]; else if (lv.dark === true) break; }   // a search box at sea: three hulls, one of them not transmitting
-    const t = plain.splice(at, 1)[0]; t.need = 'scan'; t.grp = n * 10 + i; t.lead = true; t.x = clamp(t.x, -12, 28);
+    const t = plain.splice(at, 1)[0]; t.need = 'scan'; t.grp = n * 10 + i; t.lead = true; t.x = clamp(t.x, 8 - 20 * K.W, 8 + 20 * K.W);
     const grp = [t]; [-1, 1].forEach(sd => { const s2 = t.s + sd * 9, x2 = t.x + sd * 13, m = mk(s2, x2, kind(s2, x2), { need: 'scan', grp: t.grp }); out.targets.push(m); grp.push(m); });
     if (lv.dark === true || (lv.dark === 'sea' && !CC.levelHook && !CC.isLand(t.s, t.x))) {   // a search box: two ships that say who they are, and a third hull that does not. Its marker stays hidden until a sweep finds it
       grp.forEach(m => { m.type = 'vessel'; m.ex = CC.expoOf('vessel', m.s); m.box = t.grp; m.ais = true; }); const d = grp[1 + (r() * 2 | 0)]; d.dark = true; d.ais = false;
@@ -699,7 +824,7 @@ CC.genLeg = function (n) {
   }
   for (let i = 0; i < (lv.spot || 0) && plain.length > 1; i++) plain.splice(r() * plain.length | 0, 1)[0].need = 'spot';   // a marker that wants detail
   for (let i = 0; i < (lv.convoys || 0) && plain.length > 1; i++) {   // a column on the move: three vehicles that slide sideways together
-    const t = plain.splice(r() * plain.length | 0, 1)[0], vx = (r() < .5 ? -1 : 1) * 8; t.x = clamp(t.x, -10, 26);
+    const t = plain.splice(r() * plain.length | 0, 1)[0], vx = (r() < .5 ? -1 : 1) * 8; t.x = clamp(t.x, 8 - 18 * K.W, 8 + 18 * K.W);
     [t, mk(t.s + 13, t.x, 'convoy'), mk(t.s + 26, t.x, 'convoy')].forEach((m, k) => { m.type = 'convoy'; m.ex = 0; m.vx = vx; m.x0 = t.x; if (k) out.targets.push(m); });
   }
   out.targets.sort((a, b) => a.s - b.s);

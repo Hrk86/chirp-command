@@ -10,10 +10,10 @@ const K = CC.K;
    bars: swath, gain, agility, thrust, hull (1 to 5), shown in the hangar. gain widens the green band of the power needle. */
 CC.SHIPS = {
   dart: { name: 'Dart', cls: 'Wide beam', slots: 3, sw: 1.2, gain: 0, lat: 1.2, thrust: 1, hull: 0, bars: [4, 2, 5, 3, 2],
-    line: 'A long, narrow radar blade. A narrow antenna throws a wide beam: broad swath, modest gain. Light and quick.',
+    line: 'A long, narrow radar blade. Less antenna than the Kite, so a wider beam: broad swath, modest gain. Light and quick.',
     real: 'Real: the long phased-array antenna, the fold-out solar wings and the electric thruster. Styling: the swept wings and the V-tail. At this height there is almost no air, so nothing needs to be streamlined.' },
   kite: { name: 'Kite', cls: 'All-rounder', slots: 3, sw: 1, gain: 1, lat: 1, thrust: 1.05, hull: 0, bars: [3, 3, 3, 4, 2],
-    line: 'One flat wing: radar tiles underneath, solar cells on top. More antenna than the Dart, so a tighter beam and a cleaner image.',
+    line: 'One flat wing: radar tiles underneath, solar cells on top. The standard airframe: a clean image, a fair swath, nothing it cannot do.',
     real: 'Real: this layout flies today on small radar satellites. A flat phased-array antenna with solar cells on its back folds into a small launch volume. The catch: it turns its radar side to the ground to image and its solar side to the sun to charge.' },
   parasol: { name: 'Parasol', cls: 'High gain', slots: 3, sw: .85, gain: 2, lat: .75, thrust: 1, hull: 0, bars: [2, 5, 2, 3, 2], need: 'orbit6',
     line: 'A big mesh dish. A big antenna gathers more echo and makes a tight beam: the cleanest images, the narrowest swath. Heavy to turn.',
@@ -22,7 +22,7 @@ CC.SHIPS = {
     line: 'Six petals round an armoured hex core. Takes one hit between ground stations and carries four modules.',
     real: 'A design study: nothing like it has flown. Three separate radar panels would act as one thinned antenna with strong side lobes, and real shielding stops grains of debris, not collisions.' }
 };
-CC.SHIP_ORDER = ['dart', 'kite', 'parasol', 'petal'];
+CC.SHIP_ORDER = ['kite', 'dart', 'parasol', 'petal'];   // the Kite is what a new player flies
 
 /* Modules. `line` is what it does in the game, `real` is what the real thing does, including where the game cheats. */
 CC.MODS = {
@@ -98,22 +98,26 @@ CC.PRICE = { 'ship:parasol': 220, 'ship:petal': 320,
 /* What opens when. The game starts as three things: steer, chirp, deliver. Everything else arrives with the mission that explains it.
    A feature is also open if you already own or have used what it gates, so nobody loses anything they had. */
 CC.UNLOCKS = [
-  { id: 'ops', name: 'Operations', line: 'Free play. The endless chase, harder at every ground station.', after: 'Downlink', had: s => (s.best || 0) > 0 },
-  { id: 'shop', name: 'The hangar shop', line: 'Images pay from now on. The invoice is on this screen; modules, airframes and paint are in the hangar.', after: 'Downlink', had: s => (s.owned || []).length > 0 },
-  { id: 'tag', name: 'Tagging in free play', line: 'In Operations and the Daily orbit you can now go for the bogey: close to 36 km and a TAG button appears.', after: 'Tag', had: s => ((s.career || {}).tags || 0) > 0 },
+  { id: 'ops', name: 'Operations', line: 'Free play: one course a day, the same on every try, harder at every ground station.', after: 'First light', had: s => (s.best || 0) > 0 },
+  { id: 'shop', name: 'The hangar shop', line: 'Images pay from now on. The invoice is on this screen; modules, airframes and paint are in the hangar.', after: 'First light', had: s => (s.owned || []).length > 0 },
+  { id: 'tag', name: 'Tagging in free play', line: 'In Operations you can now go for the bogey: close to 36 km and a TAG button appears.', after: 'Tag', had: s => ((s.career || {}).tags || 0) > 0 },
   { id: 'damage', name: 'Damage and repair', line: 'From now on every hit breaks something: the solar wing, the radar or the wheels. Each has three levels, and a hit on one that has none left loses the satellite. The hangar mends it.', after: 'Storm chaser', had: s => { const d = s.dmg || {}; return Object.keys(d).some(k => d[k] && (d[k].solar || d[k].radar || d[k].wheels)); } },
-  { id: 'daily', name: 'Daily orbit', line: 'One course a day, the same on every try.', after: 'Storm chaser', had: s => !!(s.daily && s.daily.best) },
-  { id: 'spot', name: 'Spot orders in free play', line: 'Violet squares now turn up in Operations.', after: 'Spotlight', had: s => (s.career.bestOrbit || 0) >= 3 },
-  { id: 'scan', name: 'Scan orders in free play', line: 'Clusters for one wide sweep now turn up in Operations.', after: 'Wide area', had: s => (s.career.bestOrbit || 0) >= 3 },
+  { id: 'spot', name: 'Spot orders in free play', line: 'Violet squares now turn up in Operations.', after: 'Dark fleet', had: s => (s.career.bestOrbit || 0) >= 3 },
+  { id: 'scan', name: 'Scan orders in free play', line: 'Clusters for one wide sweep now turn up in Operations.', after: 'Dark fleet', had: s => (s.career.bestOrbit || 0) >= 3 },
   { id: 'dark', name: 'Search boxes in free play', line: 'Boxes at sea with one hull that is not transmitting.', after: 'Dark fleet', had: s => (s.career.bestOrbit || 0) >= 4 },
   { id: 'wing', name: 'Wingmen', line: 'A second small satellite with a different sensor: camera, heat or radio. In the hangar.', after: 'Dark fleet', had: s => !!s.wing || (s.owned || []).some(k => k.indexOf('wing:') === 0) },
   { id: 'sites', name: 'Watch sites in free play', line: 'The port is a watch site: image it every orbit for change maps.', after: 'Change watch', had: s => (s.career.bestOrbit || 0) >= 3 },
+  { id: 'convoy', name: 'Convoys in free play', line: 'Columns of trucks on the move. They will not keep still for you.', after: 'Change watch', had: s => false },
+  { id: 'mobile', name: 'Truck antennas in free play', line: 'Some customers bring their own antennas: several small ground stations along the track instead of one ring.', after: 'Change watch', had: s => false },
+  { id: 'walls', name: 'Interceptors abreast', line: 'From orbit 4 in Operations they come two and three abreast.', after: 'It has noticed', had: s => false },
+  { id: 'insar', name: 'Repeat passes in free play', line: 'Your last orbit is drawn as a dashed line. Where you took a good image over land, a REPEAT PASS marker waits one orbit later.', after: 'Millimetres', had: s => false },
   { id: 'fleet', name: 'The constellation', line: 'Sister satellites and a ground station of your own. In the hangar, under Fleet.', after: 'Its name', had: s => (Array.isArray(s.fleet) && s.fleet.length > 0) || !!s.base }
 ];
 CC.unlockOf = id => CC.UNLOCKS.find(u => u.id === id);
 CC.has = function (store, id) {
   const u = CC.unlockOf(id); if (!u || !store || store.all) return true;
   if (window.__CC_TEST && !window.__CC_LOCKS) return true;   // the automated checks fly with everything open unless they ask for the locks
+  if (store.had && store.had[id]) return true;   // opened under the old campaign: it stays open
   const i = CC.MISSIONS.findIndex(m => m.name === u.after); if (i >= 0 && (store.camp || [])[i] > 0) return true;
   try { return !!u.had(store); } catch (e) { return false; }
 };
@@ -180,15 +184,15 @@ CC.itemName = key => { const p = key.split(':'), it = cat(p[0])[p[1]]; return it
 /* Make a stored loadout valid: an owned airframe, owned modules, no more than its slots. */
 CC.cleanLoadout = function (store) {
   CC.grandfather(store);
-  if (!CC.SHIPS[store.ship] || !CC.owns(store, 'ship', store.ship)) store.ship = 'dart';
+  if (!CC.SHIPS[store.ship] || !CC.owns(store, 'ship', store.ship)) store.ship = 'kite';
   if (store.wing && !(CC.WINGS[store.wing] && CC.owns(store, 'wing', store.wing))) store.wing = null;
   const seen = {}, max = CC.SHIPS[store.ship].slots;
   store.mods = (Array.isArray(store.mods) ? store.mods : []).filter(m => CC.MODS[m] && CC.owns(store, 'mod', m) && !seen[m] && (seen[m] = 1)).slice(0, max);
-  const lv = store.livery = Object.assign({ foil: 'gold', accent: 'amber', name: 'CHIRP', num: '01' }, store.livery || {});
+  const lv = store.livery = Object.assign({ foil: 'gold', accent: 'amber', name: 'CHIRP', num: '02' }, store.livery || {});
   if (!CC.owns(store, 'foil', lv.foil)) lv.foil = 'gold';
   if (!CC.owns(store, 'accent', lv.accent)) lv.accent = 'amber';
   lv.name = String(lv.name || '').replace(/[^A-Za-z0-9 \-]/g, '').slice(0, 10).toUpperCase() || 'CHIRP';
-  lv.num = String(lv.num || '').replace(/[^0-9]/g, '').slice(0, 2) || '01';
+  lv.num = String(lv.num || '').replace(/[^0-9]/g, '').slice(0, 2) || '02';
 };
 
 /* What the loadout does to the rules. game.js and gfx.js read CC.L; the power needle's green band lives in CC.ZONE. */
@@ -200,6 +204,11 @@ CC.DMG = {
 };
 CC.DMG_P = .75;    // how often a fragment that hits you breaks something (a ramming always does)
 CC.REPAIR = 1.5;   // thousand euros per level
+CC.FIRST_PAY = 25;   // the least the first Operations run pays: the price of a first module
+CC.FREE_LOSSES = 3;  // the insurer waives its excess on the first three satellites lost
+/* The seven-day bonus: every day of the last seven on which something was banked adds 10% to analysis pay, up to 50%. A missed day costs one step, not the streak. */
+CC.streak = s => { const ds = s.days || [], now = new Date(); let n = 0; for (let k = 0; k < 7; k++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - k), p = v => (v < 10 ? '0' : '') + v; if (ds.indexOf(d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) >= 0) n++; } return n; };
+CC.streakPct = s => Math.min(5, CC.streak(s)) * 10;
 CC.EXCESS = 20;    // what the insurer keeps back when a satellite is lost outright: dearer than repairing it would have been
 /* Damage belongs to the airframe that took it: a spare airframe in the hangar is a way to keep flying while the other waits for repair. */
 CC.dmgOf = (store, id) => { let all = store.dmg; if (!all || all.solar != null) all = store.dmg = all && all.solar != null ? { [store.ship]: { solar: all.solar | 0, radar: all.radar | 0, wheels: all.wheels | 0 } } : {}; id = id || store.ship; return all[id] || (all[id] = { solar: 0, radar: 0, wheels: 0 }); };
@@ -223,5 +232,5 @@ CC.applyLoadout = function (store) {
   { const d = CC.dmgOf(store); L.thrust *= 1 - CC.DMG.solar.k * (d.solar || 0); L.swHalf *= 1 - CC.DMG.radar.k * (d.radar || 0); L.latV *= 1 - CC.DMG.wheels.k * (d.wheels || 0); }   // what is broken stays broken until it is repaired
   return L;
 };
-CC.L = { ship: 'dart', mods: [], has: {}, swHalf: K.SW_HALF, latV: K.LATV, thrust: 1, cap: null, squint: 0, hull: 0, shield: 0 };
+CC.L = { ship: 'kite', mods: [], has: {}, swHalf: K.SW_HALF, latV: K.LATV, thrust: 1, cap: null, squint: 0, hull: 0, shield: 0 };
 })();

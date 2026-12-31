@@ -23,6 +23,21 @@ const notes = (g, x, y, rows) => rows.forEach((row, i) => txt(g, row[0], x, y + 
 const grain = (g, r) => { for (let i = 0; i < 520; i++) { g.fillStyle = 'rgba(' + (r() < .5 ? '255,255,255' : '0,0,0') + ',' + (.03 + r() * .05) + ')'; g.fillRect(r() * W, r() * H, 1 + r() * 1.5, 1); } };
 
 const DRAW = {
+  loss(g, r) {   // the insurer's form, with the one frame nobody would admit as evidence
+    paper(g, '#0b0f12'); g.fillStyle = 'rgba(238,244,246,.06)'; g.fillRect(10, 10, 186, 180); g.strokeStyle = 'rgba(238,244,246,.35)'; g.lineWidth = 1; g.strokeRect(10.5, 10.5, 185, 179);
+    txt(g, 'NOTICE OF LOSS', 20, 28, INK, 10, 'left', true); txt(g, 'claim 2291-C', 186, 28, DIM, 7.5, 'right');
+    const row = (k, v, y, col) => { txt(g, k, 20, y, DIM, 7.5); txt(g, v, 96, y, col || INK, 8.5, 'left', true); line(g, [[20, y + 5], [186, y + 5]], 'rgba(238,244,246,.14)', .5); };
+    row('ASSET', 'CHIRP-01', 48); row('IN ORBIT', '212 days', 66); row('LAST CONTACT', '03:41:09', 84); row('THIRD PARTY', 'none identified', 102);
+    txt(g, 'CAUSE', 20, 124, DIM, 7.5); [['debris', 1], ['collision', 0], ['other', 0]].forEach((c, i) => { const x = 62 + i * 46; g.strokeStyle = INK; g.lineWidth = 1; g.strokeRect(x, 116, 8, 8); if (c[1]) line(g, [[x - 1, 119], [x + 3, 124], [x + 10, 113]], RED, 1.8); txt(g, c[0], x + 12, 124, c[1] ? RED : DIM, 8, 'left', !!c[1]); });
+    txt(g, 'The excess applies.', 20, 146, INK, 8.5); txt(g, 'Signed on behalf of the insurer', 20, 176, DIM, 7);
+    g.fillStyle = '#02040a'; g.fillRect(206, 28, 104, 78); g.strokeStyle = 'rgba(238,244,246,.35)'; g.strokeRect(206.5, 28.5, 103, 77);   // the rear camera's last frame: dark, out of focus, two arms
+    g.save(); g.filter = 'blur(1.6px)'; g.fillStyle = '#10151b'; g.fillRect(246, 56, 26, 20); line(g, [[246, 60], [230, 48], [220, 58], [214, 52]], 'rgba(150,170,185,.6)', 2.4); line(g, [[246, 72], [228, 82], [218, 72], [212, 80]], 'rgba(150,170,185,.6)', 2.4); g.restore();
+    txt(g, 'REAR CAMERA \u00b7 LAST FRAME', 258, 22, DIM, 7, 'center'); txt(g, 'not admitted:', 258, 122, RED, 8, 'center', true); txt(g, 'out of focus', 258, 134, RED, 8, 'center', true);
+  },
+  map(g, r) {   // the town under the ash: what is gone in cyan, what is new in red
+    paper(g); chip(g, 'town', 'A', 9104, 2, 'spot', 12, 14, 172);
+    notes(g, 196, 30, [['DAMAGE MAP', INK, 9, true], ['2 passes \u00b7 same lane', DIM], ['', DIM], ['roofs gone      214', CYN], ['lava, new       red', RED], ['', DIM], ['on the ground  02:41', GRN], ['town moved     02:55', GRN], ['', DIM], ['bogey overhead: yes', AMB]]);
+  },
   sight(g, r) {   // the first frame it turned up in
     paper(g, '#02040a'); stars(g, r, 130);
     line(g, [[193, 95], [208, 89]], '#fff', 1.8); brackets(g, 181, 74, 40, 36, AMB, 8);
@@ -36,7 +51,7 @@ const DRAW = {
     const P = t => [cx - 66 + 132 * t, cy + 46 - 96 * t + 30 * Math.sin(t * Math.PI)], arc = []; for (let i = 0; i <= 24; i++) arc.push(P(i / 24)); line(g, arc, 'rgba(238,244,246,.55)', 1, [3, 3]);
     const a = P(.6), b = P(.44); g.fillStyle = RED; g.fillRect(a[0] - 3, a[1] - 3, 6, 6); g.fillStyle = GRN; g.beginPath(); g.arc(b[0], b[1], 3.4, 0, TAU); g.fill();
     txt(g, 'OBJECT', a[0] + 7, a[1] - 4, RED, 8, 'left', true); txt(g, 'YOU', b[0] + 7, b[1] + 10, GRN, 8, 'left', true);
-    notes(g, 196, 44, [['STATION LOG', INK, 8.5, true], ['02:14:07  beam crossed', RED], ['          no ID', RED], ['          no downlink', RED], ['02:14:33  CHIRP-01', GRN], ['          lock, 8 images', GRN], ['', DIM], ['26 s apart', AMB, 8.5, true], ['200 km at 7.6 km/s', DIM]]);
+    notes(g, 196, 44, [['STATION LOG', INK, 8.5, true], ['02:14:07  beam crossed', RED], ['          no ID', RED], ['          no downlink', RED], ['02:14:33  CHIRP-02', GRN], ['          lock, 8 images', GRN], ['', DIM], ['26 s apart', AMB, 8.5, true], ['200 km at 7.6 km/s', DIM]]);
   },
   moves(g, r) {   // altitude over a day: a dead object only sinks
     paper(g); grid(g, 20, .06); const x0 = 34, x1 = 304, yb = 166;
@@ -112,7 +127,7 @@ const DRAW = {
   },
   port(g, r) {
     paper(g); chip(g, 'port', 'A', 9104, 2, undefined, 16, 20, 160);
-    notes(g, 192, 40, [['CHANGE MAP', INK, 8.5, true], ['two passes,', DIM], ['same angle', DIM], ['', DIM], ['cyan  arrived', CYN], ['red   gone', RED], ['', DIM], ['on the quay:', DIM], ['long cargo', AMB, 8.5, true]]);
+    notes(g, 192, 40, [['CHANGE MAP', INK, 8.5, true], ['two passes,', DIM], ['same lane', DIM], ['', DIM], ['red   arrived', RED], ['cyan  gone', CYN], ['', DIM], ['on the quay:', DIM], ['long cargo', AMB, 8.5, true]]);
   },
   cargo(g, r) {
     paper(g); chip(g, 'tel', 'A', 2207, 0, 'spot', 16, 20, 160);
@@ -149,6 +164,18 @@ const DRAW = {
     line(g, pts, RED, 1.8); const m = pts[25]; ring(g, m[0], m[1], 6, AMB, 1.2); txt(g, 'CLOSEST 40 m', m[0] + 10, m[1] - 8, AMB, 8.5, 'left', true);
     for (let i = 0; i < 12; i++) { g.fillStyle = GRN; g.fillRect(x0 + 10 + i * 21, yb + 10, 9, 9); } txt(g, '12 images delivered', x1, yb + 34, GRN, 8.5, 'right', true); txt(g, 'PROXIMITY LOG · INSPECTOR', 300, 18, DIM, 8, 'right');
   },
+  dig(g, r) {   // the interferogram of the desert site: two passes, one colour turn per 1.5 cm
+    paper(g); const X = 14, Y = 22, S = 156, im = g.createImageData(S, S), d = im.data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const qx = (x / S - .5) * 2, qy = (y / S - .5) * 2, ex = (qx - .22) * 1.25, ey = qy + .12;
+      let ph = .5 + 3 * Math.exp(-(ex * ex + ey * ey) * 5.5) + .1 * Math.sin(qx * 2.1 + 1) * Math.cos(qy * 1.7); const lost = r() < .05; if (lost) ph = r() * 7; else ph += (r() - .5) * .09;
+      const k = lost ? .5 : .92, i = (y * S + x) * 4; d[i] = 255 * k * (.5 + .5 * Math.cos(6.2832 * ph)); d[i + 1] = 255 * k * (.5 + .5 * Math.cos(6.2832 * (ph + .333))); d[i + 2] = 255 * k * (.5 + .5 * Math.cos(6.2832 * (ph + .667))); d[i + 3] = 255; }
+    const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').putImageData(im, 0, 0); g.drawImage(c, X, Y);
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.strokeRect(X + .5, Y + .5, S - 1, S - 1);
+    g.strokeStyle = 'rgba(5,9,12,.85)'; g.lineWidth = 1.6; [[38, 86, 30, 20], [42, 116, 26, 18], [30, 146, 34, 16]].forEach(b => g.strokeRect(X + b[0], Y + b[1], b[2], b[3]));   // the earth walls, where nothing moved
+    txt(g, 'EARTH WALLS', X + 30, Y + 80, 'rgba(5,9,12,.9)', 7.5, 'left', true); brackets(g, X + 78, Y + 36, 62, 62, '#fff', 7);
+    txt(g, 'INTERFEROGRAM \u00b7 DESERT SITE', X, 15, INK, 8.5, 'left', true);
+    notes(g, 184, 40, [['PASS 1   day 20, 03:12', DIM], ['PASS 2   day 20, 04:47', DIM], ['same lane \u00b7 two passes', DIM], ['', DIM], ['3 RINGS', AMB, 9.5, true], ['4.7 cm down', AMB, 9.5, true], ['beside the walls', AMB], ['', DIM], ['one turn of colour', DIM], ['= 1.5 cm of ground', DIM]]);
+  },
   name(g, r) {   // the catalogue card
     paper(g, '#0a0d10'); g.fillStyle = '#e9e4d6'; g.fillRect(18, 16, 284, 168); g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1; g.strokeRect(22.5, 20.5, 275, 159);
     const ink = '#1a1c1e', row = (k, v, y, bold) => { txt(g, k, 32, y, 'rgba(26,28,30,.6)', 8); txt(g, v, 118, y, ink, bold ? 11 : 9, 'left', bold); line(g, [[116, y + 4], [206, y + 4]], 'rgba(26,28,30,.25)', .5); };
@@ -165,8 +192,8 @@ const DRAW = {
     txt(g, 'RE-ENTRY · 04:17 UTC', 10, 16, INK, 8); txt(g, 'open ocean · nothing recovered', 10, 192, DIM, 8); txt(g, 'OBJECT 61702', 310, 16, AMB, 8.5, 'right', true);
   }
 };
-const KIND = { sight: 'Star tracker frame', station: 'Station pass log', moves: 'Orbit record', debris: 'Radar image', isar1: 'Inverse SAR, one look', jam: 'Receiver waterfall', decoy: 'Tasking map', dark: 'Camera and radar', escort: 'Track radar', stalker: 'Rear camera frame',
-  isar3: 'Inverse SAR, four looks', quiet: 'AIS and radar', listen: 'Delivery log', port: 'Change map', cargo: 'Spot image', guide: 'Ground track and convoy',
+const KIND = { loss: 'Insurer’s form', map: 'Change map', sight: 'Star tracker frame', station: 'Station pass log', moves: 'Orbit record', debris: 'Radar image', isar1: 'Inverse SAR, one look', jam: 'Receiver waterfall', decoy: 'Order map', dark: 'Camera and radar', escort: 'Track radar', stalker: 'Rear camera frame',
+  isar3: 'Inverse SAR, four looks', quiet: 'AIS and radar', listen: 'Delivery log', port: 'Change map', cargo: 'Spot image', dig: 'Interferogram', guide: 'Ground track and convoy',
   terminals: 'RF geolocation', photo: 'Photograph and radar image', noticed: 'Proximity log', name: 'Catalogue entry', gone: 'Tracking camera frame' };
 
 /* One exhibit, drawn fresh. A page that is not in the file yet has none. */
