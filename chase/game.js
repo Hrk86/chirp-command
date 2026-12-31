@@ -364,7 +364,7 @@ function resetRun() {
     im: 'strip', modesOn: false, want: 'strip', bz: 0, zc: .72, zb: .72, zw: 0, sceneTxt: '', spotTgt: null, spotT: 0, spotDx: 0, spotWait: false, spots: 0, multi: 0, full: 0, told: {}, jamOn: false, dark: false, sq: 0, dep: 0, fair: 0, scarN: 0, hullLeft: 0, shieldLeft: 0, decoyLeft: 0, wingLeft: 0, lasered: false, ringBest: 0, ringLost: 0, contacts: 0, unlocked: [] });
   IN.chirp = IN.chirpEdge = IN.left = IN.right = false;
   CC.targets.length = 0; CC.rings.length = 0; CC.threats.length = 0; CC.debris.length = 0; CC.hostiles.length = 0; CC.crowd.length = 0;
-  G.lastCh = 0; G.pullTo = 0; G.hotT = 0; G.darkFound = 0; G.liveK = 0; G.holdWin = 0; G.bestSaid = false; G.best0 = store.best || 0;
+  G.patched = 0; G.lastCh = 0; G.pullTo = 0; G.hotT = 0; G.darkFound = 0; G.liveK = 0; G.holdWin = 0; G.bestSaid = false; G.best0 = store.best || 0;
   G.later = []; G.saidHi = false; G.aisDone = false; G.overO = 1; G.pairDone = false; G.cutDone = false; G.cutSaid = false; G.portNow = false; G.hush = 0; liveHide();
   G.tracks = {}; G.anch = {}; G.lines = {}; G.trI = -1; G.trO = 0; G.reps = []; G.frLive = null; G.frHit = null; G.phaseN = 0; G.phaseClean = 0; G.phaseSite = false; G.hitStop = 0;   // ghost orbits and repeat passes
   Object.assign(CC.PLACES.cyclone, CC.stormAt(1)); ensureLeg(1);
@@ -488,6 +488,7 @@ function openFile() {
 }
 function closeModes() { $('modes').hidden = true; $('title').hidden = false; }
 function startRun() {
+  CC.runDmg = RUN.kind === 'ops' ? { solar: 0, radar: 0, wheels: 0 } : null;   // every Operations run starts whole, whatever the last one did to the satellite; missions keep their damage until the hangar mends it
   G.noUnfold = false;   // only a run that follows straight on from the kick-off skips the unfolding
   tiltZero(); TILT.s = 0;
   const mis = RUN.kind === 'camp' ? CC.MISSIONS[RUN.mi] : null, cold = RUN.kind === 'cold';
@@ -515,12 +516,14 @@ function startRun() {
 }
 function openHangar() {
   if (G.mode !== 'title' && G.mode !== 'fail') return;
+  if (CC.runDmg) { CC.runDmg = null; setLoadout(); }
   audioInit(); G.hangarFrom = $('modes').hidden ? '' : 'modes'; G.mode = 'hangar'; G.paused = false;   // opened from the mission list: that is where leaving it goes back to
   $('title').hidden = true; $('modes').hidden = true; $('results').hidden = true; $('hud').hidden = true;
   CC.hangar.show(); gfx.resize();
 }
 CC.flow = { leaveHangar(fly) { const from = G.hangarFrom; G.hangarFrom = ''; setLoadout(); if (fly && from !== 'modes') startRun(); else { toTitle(); if (from === 'modes') openModes(); } gfx.resize(); } };   // from the results, Fly flies the same thing again; from the mission list it goes back there, to choose
 function toTitle() {
+  if (CC.runDmg) { CC.runDmg = null; setLoadout(); }
   if (CC.lend) { CC.lend = null; gfx.setShip(); }   // a borrowed wingman goes back after the mission
   G.mode = 'title'; G.paused = false; G.charging = false; G.charge = 0; G.board = []; CC.quietVol = false; $('finale').hidden = true; $('card').hidden = true; $('gl').style.filter = ''; G.rearT = 0;
   if (G.cold || CC.coldLiv) { G.cold = false; G.coldS = null; G.dead = false; CC.coldLiv = false; $('hud').classList.remove('cold'); setLoadout(); }
@@ -545,7 +548,8 @@ function music() {
   else if (flying) { lv = 1;
     if (G.cold) { bpm = 86; lv = .8; }
     else if (G.mis) { if (G.mis.tense) { tr = 'boss'; bpm = 150; } else bpm = 100; if (G.hush > 0) lv = 0; }
-    else { if (G.gap > K.LOST_GAP * .72 || CC.hostiles.length) G.hotT = G.clock + 9; if (G.clock < (G.hotT || 0)) { tr = 'boss'; bpm = Math.min(166, 140 + G.leg * 3); } else bpm = Math.min(126, 98 + (Math.max(1, G.leg) - 1) * 3); }
+    else if (G.orbit >= CC.HOT_ORBIT) { tr = 'boss'; bpm = Math.min(166, 140 + G.leg * 3); }   // Operations changes gear once: the calm theme for the first orbits, the driving one from then on. It used to follow the gap and every hostile, which flipped it back and forth
+    else bpm = Math.min(126, 98 + (Math.max(1, G.leg) - 1) * 3);
     bpm *= 1 - .36 * Math.max(G.focusK || 0, (G.teachK || 0) * .8);
     if (G.paused) lv = Math.min(lv, .3);
   }
@@ -708,6 +712,13 @@ function priceOf(t, grade, o, chg) {
 const FEE = { big: .3, small: .1 };
 /* A hit that nothing absorbed. Nearly half the time it breaks something: the system is worse from this moment, shows it, and stays that way until the hangar repairs it. */
 /* The end of a satellite that took one hit too many: attitude control goes, it drops into the air and burns. The run is over. The insurer replaces the airframe, less an excess. */
+function patch(note) {
+  const d = CC.dmgOf(store), k = ['solar', 'radar', 'wheels'].sort((a, b) => (d[b] || 0) - (d[a] || 0))[0], L = CC.L; if (!(d[k] > 0)) return false;
+  const f = 1 - CC.DMG[k].k; d[k]--;
+  if (k === 'solar') L.thrust /= f; else if (k === 'wheels') L.latV /= f; else { L.swHalf /= f; G.bm = beamDims(G.im); gfx.setBeam(G.bm, CC.MODE[G.im].color); }
+  if (gfx.ship && gfx.ship.setDamage) gfx.ship.setDamage(d);
+  G.patched = (G.patched || 0) + 1; toast('Patch uplinked', CC.DMG[k].name + ' mended. ' + (note || ''), 'good', 2.4); return true;
+}
 function burnUp(k) {
   if (G.mode !== 'run' && G.mode !== 'final') return;
   G.inRange = false;
@@ -726,7 +737,8 @@ function damage(n, sure) {
   if (k === 'solar') L.thrust *= f; else if (k === 'wheels') L.latV *= f; else { L.swHalf *= f; G.bm = beamDims(G.im); gfx.setBeam(G.bm, CC.MODE[G.im].color); }
   if (gfx.ship && gfx.ship.setDamage) gfx.ship.setDamage(d);
   if (d[k] >= 3) toast(CC.DMG[k].name + ' critical', 'One more hit there loses the satellite.', 'bad', 3.2);
-  else toast(CC.DMG[k].name + ' damaged', CC.DMG[k].eff.split(':')[0] + '. ' + d[k] + ' of 3.', 'bad', 2.6);
+  else { const seen = store.seen || (store.seen = {}), tell = G.kind === 'ops' && !seen.patch; if (tell) { seen.patch = 1; saveStore(); }
+    toast(CC.DMG[k].name + ' damaged', CC.DMG[k].eff.split(':')[0] + '. ' + d[k] + ' of 3.' + (tell ? ' ' + CC.PATCH_A + ' grade A in one downlink mend a level.' : ''), 'bad', tell ? 3.6 : 2.6); }
 }
 /* ---------- the wingman: a second small satellite just behind you with another kind of sensor. It looks at each marker as you pass over it. ---------- */
 const WARM = CC.WARM, EMIT = CC.EMIT;
@@ -855,7 +867,8 @@ function wingCapture(t) {
   G.board.push(img); G.shots.push(img); addChip(img); toast('Wingman', 'It caught the one you missed.', 'cool', 1); SND.C();
 }
 function bank(label, cap) {
-  const take = G.board.splice(0, cap || G.board.length), n = take.length, left = G.board.length; let pts = 0;   // a small dish takes the oldest images first and leaves the rest on board
+  const take = G.board.splice(0, cap || G.board.length), n = take.length, left = G.board.length; let pts = 0;
+  if (G.kind === 'ops') { const nA = take.filter(im => im.grade === 'A' && im.type !== 'bogey' && !im.fake).length; if (nA >= CC.PATCH_A) patch(nA + ' grade A in one downlink.'); }   // precision buys the satellite back: the station sends up a fix   // a small dish takes the oldest images first and leaves the rest on board
   const I = G.inv; let eur = 0;
   for (const im of take) {
     pts += im.pts * (G.lv.fresh && im.t0 != null ? clamp(1.1 - (G.t - im.t0) / 40, .35, 1) : 1); G.delivered.push(im);
@@ -1141,7 +1154,7 @@ function showResults() {
   $('resEyebrow').textContent = (G.burnedUp ? 'Loss of vehicle · ' : G.newBest ? 'New best · ' : 'Contact lost · ') + 'orbit ' + G.orbit + (G.easy ? ' · easy, half points' : '');
   $('resTitle').textContent = fmtScore(G.score);
   let v = G.burnedUp ? 'The satellite was lost in orbit ' + G.orbit + ' and burned up. A replacement is on the pad.' : (G.lastCh === 3 ? 'The last chance went by in orbit ' + G.orbit + ', and contact was lost.' : 'The bogey got more than ' + K.LOST_GAP + ' km ahead in orbit ' + G.orbit + '.');
-  v += G.tags ? ' You tagged it ' + G.tags + (G.tags > 1 ? ' times.' : ' time.') : G.burnedUp ? ' One system took a hit it had nothing left for. Repair damage in the hangar before a system reaches level 3.' : ' Release in the green for grade A: those burns close the gap fastest.';
+  v += G.tags ? ' You tagged it ' + G.tags + (G.tags > 1 ? ' times.' : ' time.') : G.burnedUp ? ' One system took a hit it had nothing left for. ' + CC.PATCH_A + ' grade A in one downlink mend a level.' : ' Release in the green for grade A: those burns close the gap fastest.';
   const beat = G.newBest && G.best0 > 0;
   if (beat) v += ' ' + fmtScore(G.score - G.best0) + ' past your old best.'; else if (G.newBest) v += ' That is the score to beat.'; else if (store.best) v += ' ' + fmtScore(store.best - G.score) + ' short of your best.';
   $('resVerdict').textContent = v;
@@ -1649,7 +1662,7 @@ function start(saved) {
       if (v0 < 9) { if (v0 && store.best > 0) { (store.had || (store.had = {})).ops = true; store.bestOld = store.best; store.best = 0; store.bestOrbit = 0; if (store.daily) store.daily.best = 0; } store.v = 9; saveStore(); } }   // Operations got harder: a record set on the old course could never be beaten, so the record starts again. Operations stays open for whoever had it   // the Kite is the standard airframe now: a save still on the old standard moves over once. The Dart stays in the hangar.
     bindInput(); setLoadout(); gfx.resize(); toTitle();
     const pb = $('playBtn'); pb.disabled = false; pb.textContent = 'Play'; $('hangarBtn').disabled = false;
-    if (window.__CC_TEST) { window.__cc = { G, IN, K, step, frame: gfx.frame, damage, burnUp, tagGo, startIntro, capture, fireChirp, TILT, tiltEvent, sceneBand, sceneWords, startRun, showResults, endRun, CC, store, openHangar, setLoadout, toTitle, begin, openModes, setMode, music, audioInit, AU, setPaused, openBrief, openFile }; step(.016); gfx.frame(); return; }
+    if (window.__CC_TEST) { window.__cc = { G, IN, K, step, frame: gfx.frame, damage, patch, burnUp, tagGo, startIntro, capture, fireChirp, TILT, tiltEvent, sceneBand, sceneWords, startRun, showResults, endRun, CC, store, openHangar, setLoadout, toTitle, begin, openModes, setMode, music, audioInit, AU, setPaused, openBrief, openFile }; step(.016); gfx.frame(); return; }
     let last = 0;
     const loop = ts => { requestAnimationFrame(loop); const raw = ts - last; last = ts; if (CC.overlay) return;   /* a full-screen tool has the display: the game neither steps nor draws */
       step(Math.min(.05, raw / 1000 || .016)); gfx.frame(); if (!G.paused && raw < 500) gfx.adapt(raw); };
