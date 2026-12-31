@@ -73,6 +73,8 @@ uniform float uTime;
 uniform vec3 uFlash;      // lightning: world position inside the lap, strength
 uniform vec4 uSw;         // radar swath on the ground: centre uv, half size in uv
 uniform float uSwOn;
+uniform vec4 uFr;         // an interferogram on the ground: (cross-track, along the lap, radius, strength)
+uniform vec4 uFrP;        // its phase: rings in the middle, stripes from flying off the line, how much is lost to noise, how far it has opened
 uniform vec2 uHur;        // hurricane eye: (cross-track, along the lap)
 uniform vec2 uFire;       // wildfire centre
 uniform vec2 uVol;        // volcano
@@ -284,6 +286,24 @@ void main(){
     float bs = mix(.06 + .05 * rough + storm * .12, .34 + .3 * rough + slope * 9., land) * (1. - scar * .75) * (1. - sand * .55) + ice * .35;   // dry sand is dark to radar, ice is bright
     bs += (D.a * (1.1 + spark) + town * .9 + lava * .35) * land;
     col = mix(col, min(vec3(1., .95, .86) * clamp(bs, 0., 1.6) * spk, vec3(.86)), min(m, 1.) * .9);
+  }
+
+  // an interferogram: the phase difference between this pass and the one an orbit ago, one turn of the colours per ring. Cloud and night do not stop it.
+  if (uFr.w > .003) {
+    vec2 fq = rel(vUv, uFr.xy) / uFr.z; float fbox = max(abs(fq.x) / .66, abs(fq.y)) / uFrP.w;   // a scene: longer along the track than across it, like the image it comes from
+    float fm = (1. - smoothstep(.9, 1., fbox)) * uFr.w;
+    if (fm > .003) {
+      vec2 fe = fq - vec2(.1, -.06);
+      float ph = .5 + uFrP.x * exp(-dot(fe, fe) * 7.) + uFrP.y * 5. * (fq.x + .2 * fq.y) + (n1.g - .5) * .3;   // still ground is one calm colour
+      float lost = max(uFrP.z, 1. - land);                      // water never holds still between two passes, and neither does a pass flown off the line
+      float pix = fract(sin(dot(floor(vUv * vec2(9400., 1570.)), vec2(12.9898, 78.233))) * 43758.5453);
+      float keep = step(lost * .92, pix);
+      ph = mix(pix * 7.3, ph + (n4.g - .5) * (.08 + lost * .6), keep);
+      vec3 fc = .5 + .5 * cos(6.2832 * (ph + vec3(0., .333, .667)));
+      fc = mix(mix(vec3(dot(fc, vec3(.33))), fc, .35) * .42, fc * (.62 + .5 * n4.r * n4.b * 3.2), keep);   // what no longer lines up is grey noise; the rest rides on the radar picture underneath
+      col = mix(col, fc, fm * .8 * (1. - .35 * uFrP.z));
+      col += vec3(.55, .95, 1.) * smoothstep(.9, .96, fbox) * (1. - smoothstep(.96, 1., fbox)) * uFr.w * .7;   // and the frame of the scene
+    }
   }
 
   // the two edges of the mapped band run out into the rest of the planet

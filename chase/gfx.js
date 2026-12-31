@@ -4,9 +4,10 @@
 'use strict';
 const { TAU, clamp, lerp, smooth, frac, rng } = CC.u, K = CC.K, R = K.R, ALT = K.ALT, Sh = CC.shaders;
 const gfx = CC.gfx = { VW: 1, VH: 1 };
+if (window.__CC_TEST) setTimeout(() => { gfx.rcs = rcs; }, 0);
 
 let renderer, scene, camera, earth, earthMat, atmoMat, hemi, sunLight, chirpLight, ghostSp, noAisTag;
-const aisTags = [], boxTags = [], rfTags = [], duoTags = [], dkTags = [], telTags = [], rfKind = { nav: [], atc: [], tv: [] }, ripples = [], upLines = [], pingLines = [], waves = [], packets = [], burnFx = [], crowdFx = [], ashFx = [], fountFx = [], dartFx = [], bogeyShell = [], finDots = [], koFlame = []; let laneTag, burnFall = 0, ashGlow = null, bogeyCore = null, jamHalo = null, finRing = null, finRing2 = null, finA = 0, koBoost = null, koSpark = null, koTag = null, koPad = null, koDeck = null, koPosed = false;
+const aisTags = [], boxTags = [], rfTags = [], duoTags = [], dkTags = [], telTags = [], spTags = [], rfKind = { nav: [], atc: [], tv: [] }, ripples = [], upLines = [], pingLines = [], waves = [], packets = [], burnFx = [], crowdFx = [], ashFx = [], fountFx = [], dartFx = [], bogeyShell = [], finDots = [], koFlame = []; let laneTag, burnFall = 0, ashGlow = null, bogeyCore = null, jamHalo = null, finRing = null, finRing2 = null, finA = 0, koBoost = null, koSpark = null, koTag = null, koPad = null, koDeck = null, koPosed = false;
 let rig, satG, ship = null, shipSig = '', beamCol = 0xffb52e, zoneBand, beamG, footMat, edgeMat, coneMat, guideMat, zoneMat, sweep, sweepMat, pressLine, pressMat;
 let lockLine, lockMat, bogeyG, bogeyPlume, bogeyLight, stars, starMat, sunCore, sunGlow, sunStreak, streaks, streakPos, glowTex;
 let baseFov = 70, lightningT = 1, lapGate, gateMat, gateLabel, gateN = 0;
@@ -15,9 +16,19 @@ const plumes = [], T = { fp: new THREE.Vector3(), fl: new THREE.Vector3(), ip: n
 const COL = { chirp: 0xffb52e, bogey: 0xff3d6a, link: 0x4dffb5, good: 0x7dff9a, event: 0xff6a3c };
 
 /* Put an object ds ahead of the player along the orbit, at cross-track x and altitude alt. Returns the angle round the planet. */
+/* Where things are drawn. The planet is turned so that the ground under your satellite is always the top of the sphere (CX is your cross-track position),
+   and everything else sits on that sphere by how far ahead and how far to the side it is. Over the original corridor this is the flat picture it always was;
+   over a wide field the ground no longer falls away under markers at the edges. */
+/* Side thrusters. Nothing banks up here, because there is no air to bank on: the satellite is pushed sideways by a short burst of cold gas,
+   coasts, and is stopped by a burst from the other side. The body holds its attitude on its reaction wheels the whole time; a burst nudges it
+   a little, because no thruster pushes exactly through the middle, and the wheels take that out again. */
+const rcs = { L: [], R: [], lamp: [], flare: 0, pv: 0, a: 0, kick: 0, kv: 0, emit: 0 }, RCS_T = .36;
+let CX = 0, aheadB = 0, camLean = 0, atmoMesh = null, ghostOn = 0, holo = null, holoK = 0, heroLight = null;
+const koGlow = [], KO_Z0 = 230;   // how far behind the release point the launch site lies
+const ghostRib = [], repTags = [], GH_N = 50, GH_DS = 14, ghostP = { position: new THREE.Vector3() };
 function ahead(o, ds, x, alt) {
-  const a = ds / R, rr = R + alt;
-  o.position.set(x, rr * Math.cos(a) - R, -rr * Math.sin(a));
+  const a = ds / R, b = aheadB = (x - CX) / R, rr = R + alt, cb = Math.cos(b);
+  o.position.set(CX + rr * Math.sin(b), rr * cb * Math.cos(a) - R, -rr * cb * Math.sin(a));
   return a;
 }
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), c); return new THREE.CanvasTexture(c); };
@@ -86,12 +97,12 @@ gfx.init = function (canvas) {
   } catch (e) {}
 
   /* --- planet: a band of the sphere under the flight path. Its surface repeats three times round, one repeat per orbit --- */
-  earth = new THREE.Group(); earth.position.y = -R; scene.add(earth);
+  earth = new THREE.Group(); earth.position.y = -R; earth.rotation.order = 'ZYX'; scene.add(earth);   // spun about its pole first, then rolled under you
   const bandGeo = new THREE.SphereGeometry(R, 320, 48, 0, TAU, Math.PI / 2 - K.BAND / 2, K.BAND); bandGeo.rotateZ(Math.PI / 2);
   const noise = CC.bakeNoise(), P = CC.PLACES;
   earthMat = new THREE.ShaderMaterial({
     uniforms: { tData: { value: dataTex(CC.bakeData(), false, aniso) }, tNoise: { value: dataTex(noise, true, aniso) }, tNoiseL: { value: dataTex(noise, true, 1, false) }, tWave: { value: dataTex(CC.bakeWave(), true, aniso) },
-      uTime: { value: 0 }, uFlash: { value: new THREE.Vector3() }, uSw: { value: new THREE.Vector4() }, uSwOn: { value: 0 },
+      uTime: { value: 0 }, uFlash: { value: new THREE.Vector3() }, uSw: { value: new THREE.Vector4() }, uSwOn: { value: 0 }, uFr: { value: new THREE.Vector4() }, uFrP: { value: new THREE.Vector4(0, 0, 0, 1) },
       uHur: { value: new THREE.Vector2(P.cyclone.x, P.cyclone.f * K.LAP) }, uFire: { value: new THREE.Vector2(P.fire.x, P.fire.f * K.LAP) },
       uVol: { value: new THREE.Vector2(P.volcano.x, P.volcano.f * K.LAP) }, uCity: { value: new THREE.Vector2(P.city.x, P.city.f * K.LAP) }, uTown: { value: new THREE.Vector2(P.town.x, P.town.f * K.LAP) }, uErupt: { value: new THREE.Vector2(1, 0) }, uFar: { value: new THREE.Vector4(0, 1, 0, 0) }, uDim: { value: 0 }, uWx: { value: new THREE.Vector3() }, uGrow: { value: 1 } },
     vertexShader: Sh.earthVert, fragmentShader: Sh.earthFrag, fog: false });
@@ -100,7 +111,7 @@ gfx.init = function (canvas) {
   atmoMat = new THREE.ShaderMaterial({
     uniforms: { uCenter: { value: new THREE.Vector3(0, -R, 0) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uF: { value: 0 }, uFarW: { value: new THREE.Vector4(0, 1, 0, 0) } },
     vertexShader: Sh.atmoVert, fragmentShader: Sh.atmoFrag, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(R + 90, 96, 48), atmoMat); atmo.position.y = -R; scene.add(atmo);
+  const atmo = atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(R + 90, 96, 48), atmoMat); atmo.position.y = -R; scene.add(atmo);
 
   /* --- sky --- */
   {
@@ -163,6 +174,8 @@ function buildPlayer() {
   };
   rig = new THREE.Group(); scene.add(rig);
   satG = new THREE.Group(); satG.position.y = ALT; rig.add(satG);
+  for (const side of ['L', 'R']) for (let i = 0; i < 8; i++) { const s = spr(0xe4f0ff, 1, 0); s.visible = false; rig.add(s); rcs[side].push({ s, age: 9, pw: 0, j: 0 }); }   // the side thrusters' gas
+  for (let i = 0; i < 2; i++) { const s = spr(0xffffff, 1, 0); s.visible = false; rig.add(s); rcs.lamp.push(s); }
   beamG = new THREE.Group(); rig.add(beamG);
   lockMat = new THREE.LineBasicMaterial({ color: COL.chirp, transparent: true, opacity: .8, fog: false });
   lockLine = new THREE.Line(lineGeo([[0, 0, 0], [0, 0, -1]]), lockMat); lockLine.frustumCulled = false; lockLine.visible = false; scene.add(lockLine);
@@ -170,7 +183,7 @@ function buildPlayer() {
 }
 /* Put the chosen airframe, modules and livery on the rig, and redraw the swath to the loadout's width. Called when the loadout changes. */
 gfx.setShip = function () {
-  const L = CC.L, st = CC.store || {}, lv = st.livery || {}, sig = [L.ship, L.mods.join('+'), lv.foil, lv.accent, lv.name, lv.num, CC.lend || st.wing || ''].join('|');
+  const L = CC.L, st = CC.store || {}, lv = CC.coldLiv ? Object.assign({}, st.livery, { name: 'CHIRP', num: '01' }) : st.livery || {}, sig = [L.ship, L.mods.join('+'), lv.foil, lv.accent, lv.name, lv.num, CC.lend || st.wing || ''].join('|');
   if (sig === shipSig) { if (ship) ship.setDamage(CC.dmgOf(CC.store)); return; } shipSig = sig;   // same satellite: only its damage may have changed in the hangar
   if (ship) ship.dispose();
   ship = gfx.ship = CC.buildShip(L.ship, { livery: lv, mods: L.mods, wing: CC.lend || CC.store.wing }); ship.setDamage(CC.dmgOf(CC.store));   // a sensor wingman flies where the radar twin would
@@ -237,7 +250,8 @@ function buildBogey() {
 /* ----- target markers and the downlink ring: pooled, placed each frame ----- */
 function buildMarkers() {
   const flat = g => { g.rotateX(-Math.PI / 2); return g; };
-  const GEO = { ring: flat(new THREE.RingGeometry(5.6, 6.3, 40)), pillar: new THREE.CylinderGeometry(.14, .14, 12, 5), gem: new THREE.OctahedronGeometry(1.6, 0) };
+  const GEO = { ring: flat(new THREE.RingGeometry(5.6, 6.3, 40)), pillar: new THREE.CylinderGeometry(.14, .14, 12, 5), gem: new THREE.OctahedronGeometry(1.6, 0), tile: flat(new THREE.PlaneGeometry(11, 11)) };
+  const tileMat = new THREE.MeshBasicMaterial({ color: 0x8a4dff, transparent: true, opacity: .42, depthWrite: false, fog: false, side: THREE.DoubleSide });   // not additive: it has to stay violet over white cloud
   for (let i = 0; i < 14; i++) {
     const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: COL.chirp, transparent: true, opacity: .9, fog: false, blending: THREE.AdditiveBlending, depthWrite: false });
     const pillar = new THREE.Mesh(GEO.pillar, mat); pillar.position.y = 6.5; g.add(pillar);
@@ -247,7 +261,8 @@ function buildMarkers() {
     const sqr = new THREE.LineLoop(lineGeo([[-5.5, .7, -5.5], [5.5, .7, -5.5], [5.5, .7, 5.5], [-5.5, .7, 5.5]]), lm); sqr.visible = false; g.add(sqr);          // Spot: a small square
     const wide = new THREE.LineLoop(lineGeo([[-21, .7, -17], [21, .7, -17], [21, .7, 17], [-21, .7, 17]]), lm); wide.visible = false; g.add(wide);       // Scan: a wide box round the cluster
     g.traverse(o => { o.frustumCulled = false; });
-    g.visible = false; scene.add(g); markers.push({ g, mat, gem, ring, lm, sqr, wide });
+    const tile = new THREE.Mesh(GEO.tile, tileMat); tile.position.y = .5; tile.visible = false; tile.frustumCulled = false; g.add(tile);                                  // Spot: the square is filled, so it reads as a violet square from far off
+    g.visible = false; scene.add(g); markers.push({ g, mat, gem, ring, lm, sqr, wide, tile });
   }
   eventLabels.cyclone = mkLabel(['HURRICANE', 'IMAGE THE EYE'], '#ff8a5c'); eventLabels.fire = mkLabel(['WILDFIRE', 'MAP THE BURN'], '#ff8a5c');
   eventLabels.volcano = mkLabel(['VOLCANO', 'MAP THE LAVA'], '#ff8a5c'); eventLabels.city = mkLabel(['NIGHT CITY', 'IMAGE THE PORT'], '#ff8a5c');
@@ -265,21 +280,39 @@ function buildMarkers() {
     const waveTex = canvasTex(128, 128, g => { g.strokeStyle = '#fff'; g.lineCap = 'round'; [[22, 7], [40, 6], [58, 5]].forEach(a => { g.lineWidth = a[1]; g.beginPath(); g.arc(64, 118, a[0], Math.PI * 1.2, Math.PI * 1.8); g.stroke(); }); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 116, 6, 0, TAU); g.fill(); });
     for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: waveTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })); sp.center.set(.5, .06); sp.visible = false; scene.add(sp); waves.push(sp); }
     for (let i = 0; i < 9; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc45a, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, fog: false })); sp.visible = false; scene.add(sp); packets.push(sp); } }
-  for (let i = 0; i < 2; i++) { const l = mkLabel(['DARK VESSEL', 'SPOT IT'], '#cdb0ff'); l.scale.set(30, 7.5, 1); dkTags.push(l); }
-  { const l = mkLabel(['LAUNCHER', 'SPOT IT'], '#cdb0ff'); l.scale.set(30, 7.5, 1); telTags.push(l); laneTag = mkLabel(['SAME LANE', 'SWATH CENTRE HERE'], '#5aebff'); laneTag.scale.set(30, 7.5, 1); }   // the hull the sweep found, wherever it turns up   // found by the listening wingman, not by an order
+  for (let i = 0; i < 2; i++) { const l = mkLabel(['DARK VESSEL', 'SPOT IT'], '#b98cff'); l.scale.set(30, 7.5, 1); dkTags.push(l); }
+  for (let i = 0; i < 2; i++) { const l = mkLabel(['SPOT ORDER', 'SWITCH TO SPOT'], '#b98cff'); l.scale.set(30, 7.5, 1); spTags.push(l); }   // an ordinary violet square says what it is, from as far off as it can be seen
+  { const l = mkLabel(['LAUNCHER', 'SPOT IT'], '#b98cff'); l.scale.set(30, 7.5, 1); telTags.push(l); laneTag = mkLabel(['SAME LANE', 'SWATH CENTRE HERE'], '#5aebff'); laneTag.scale.set(30, 7.5, 1); }   // the hull the sweep found, wherever it turns up   // found by the listening wingman, not by an order
   for (let i = 0; i < 4; i++) { const l = mkLabel(['2 SENSORS'], '#ffd76a'); l.scale.set(28, 7, 1); duoTags.push(l); }   // an order for radar plus the wingman's product
-  for (const l of aisTags.concat(boxTags, rfTags, duoTags, dkTags, telTags, [noAisTag, laneTag])) { l.visible = false; scene.add(l); }
+  for (const l of aisTags.concat(boxTags, rfTags, duoTags, dkTags, telTags, spTags, [noAisTag, laneTag])) { l.visible = false; scene.add(l); }
+  for (let i = 0; i < 2; i++) { const l = mkLabel(['REPEAT PASS', 'SAME LANE AS LAST ORBIT'], '#9ff3e6'); l.scale.set(34, 8.5, 1); l.visible = false; scene.add(l); repTags.push(l); }
+  /* What the two passes would give if you took the image now: a small picture standing over a repeat-pass scene, readable from far enough out to steer by.
+     Off last orbit's line it is all stripes; they widen as you come onto the line, and what is left is the ground's own movement. */
+  holo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uP: { value: new THREE.Vector4(0, 0, 0, 0) } }, transparent: true, depthWrite: false, depthTest: false, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec4 uP; varying vec2 vUv; void main(){ vec2 q = (vUv - .5) * 2.; vec2 e = q - vec2(.1, -.06);' +
+      'float ph = .5 + uP.x * exp(-dot(e, e) * 5.) + uP.y * 5. * (q.x + .2 * q.y);' +
+      'float pix = fract(sin(dot(floor(vUv * 34.), vec2(12.9898, 78.233))) * 43758.5453), keep = step(uP.z * .92, pix);' +
+      'ph = mix(pix * 7.3, ph, keep); vec3 c = .5 + .5 * cos(6.2832 * (ph + vec3(0., .333, .667))); c = mix(mix(vec3(dot(c, vec3(.33))), c, .35) * .5, c, keep);' +
+      'float ed = max(abs(q.x), abs(q.y)), fr = smoothstep(.9, .93, ed); gl_FragColor = vec4(mix(c, vec3(.62, .96, 1.), fr), uP.w * mix(.86, 1., fr)); }' }));
+  holo.frustumCulled = false; holo.visible = false; holo.renderOrder = 6; scene.add(holo);
+  /* Ghost orbits: where you flew one orbit ago, and fainter, the orbit before that. A flat ribbon at your own altitude, dashed, running out ahead of you. */
+  for (let i = 0; i < 2; i++) { const g = new THREE.BufferGeometry(), pos = new Float32Array(GH_N * 6), col = new Float32Array(GH_N * 6), idx = [];
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    for (let k = 0; k < GH_N - 1; k++) idx.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m); ghostRib.push({ m, pos, col }); }
   eventLabels.volq = mkLabel(['VOLCANO', 'ROUTINE IMAGE'], '#ff8a5c'); eventLabels.vent = mkLabel(['VENT', 'SPOT IT'], '#cdb0ff'); eventLabels.town0 = mkLabel(['TOWN', 'SPOT IT: THE BEFORE'], '#7fe6ff'); eventLabels.town1 = mkLabel(['TOWN', 'SPOT AGAIN, SAME LANE'], '#7fe6ff');
+  eventLabels.key = mkLabel(['DESERT SITE', 'IMAGE IT: THE FIRST PASS'], '#ffb52e');
   eventLabels.site0 = mkLabel(['WATCH SITE', 'TAKE BASELINE'], '#7fe6ff'); eventLabels.site1 = mkLabel(['WATCH SITE', 'REVISIT: FIND CHANGE'], '#7fe6ff');
   for (const k in eventLabels) { eventLabels[k].visible = false; scene.add(eventLabels[k]); }
   /* the start line of every orbit: a gate across the lane with the orbit number over it */
   lapGate = new THREE.Group(); lapGate.visible = false; scene.add(lapGate);
-  gateMat = new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: .7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  gateMat = new THREE.MeshBasicMaterial({ color: 0xeef4f6, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
   const GW = K.XMAX + 8, GH = ALT + 13;
   const gl = new THREE.Mesh(new THREE.PlaneGeometry(GW * 2, 2.6), gateMat); gl.rotation.x = -Math.PI / 2; gl.position.y = .7; lapGate.add(gl);
   const gb = new THREE.Mesh(new THREE.BoxGeometry(GW * 2, .4, .4), gateMat); gb.position.y = GH; lapGate.add(gb);
-  [-1, 1].forEach(sd => { const p = new THREE.Mesh(new THREE.BoxGeometry(.5, GH, .5), gateMat); p.position.set(sd * GW, GH / 2, 0); lapGate.add(p); const cap = spr(0x7fe6ff, 10, .9); cap.position.set(sd * GW, GH, 0); lapGate.add(cap); });
-  gateLabel = mkLabel(['ORBIT 2', 'START'], '#7fe6ff'); gateLabel.position.y = GH + 9; gateLabel.scale.set(52, 13, 1); lapGate.add(gateLabel); gateN = 2;
+  [-1, 1].forEach(sd => { const p = new THREE.Mesh(new THREE.BoxGeometry(.5, GH, .5), gateMat); p.position.set(sd * GW, GH / 2, 0); lapGate.add(p); const cap = spr(0xeef4f6, 10, .8); cap.position.set(sd * GW, GH, 0); lapGate.add(cap); });
+  gateLabel = mkLabel(['ORBIT 2', 'START'], '#eef4f6'); gateLabel.position.y = GH + 9; gateLabel.scale.set(52, 13, 1); lapGate.add(gateLabel); gateN = 2;
   lapGate.traverse(o => { o.frustumCulled = false; });
   // the downlink ring that closes every orbit
   const torus = new THREE.TorusGeometry(K.GATE_R + .6, .34, 8, 56), disc = new THREE.CircleGeometry(K.GATE_R + .4, 40);
@@ -317,6 +350,8 @@ function buildAmbient() {
   { koBoost = new THREE.Group(); const cyl = (r0, r1, len, mat, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, len, 20), mat); m.rotation.x = Math.PI / 2; m.position.z = z + len / 2; koBoost.add(m); return m; };
     cyl(1, 1, 2.6, M.silver, 0); cyl(1.03, 1.03, .45, M.dark, 2.6); cyl(1, 1, 9, M.silver, 3.05); cyl(1.03, 1.03, .6, M.gold, 7.4); cyl(.5, .88, 1.3, M.dark, 12.05);
     [[0xffffff, 3.4, 1, 14], [0xffc27a, 8, .95, 15.4], [0xffb060, 7, .6, 19.5], [0xff9a50, 8, .36, 24.5], [0xffe6c8, 11, .16, 30.5]].forEach(o => { const f = spr(o[0], o[1], o[2]); f.position.z = o[3]; f.userData = { s: o[1], o: o[2] }; koBoost.add(f); koFlame.push(f); });
+    [[0xffffff, 4.2, 1], [0xffb870, 13, .75], [0xffa860, 8, .5], [0xff9a50, 7, .36], [0xff8a40, 6, .24], [0xffd9b0, 5, .14], [0xbfd6ff, 34, .1]].forEach(o => { const s = spr(o[0], o[1], o[2]); s.userData = { s: o[1], o: o[2] }; s.visible = false; scene.add(s); koGlow.push(s); });   // the climb, as it looks from orbit: a light with a tail, and the pale bloom of its exhaust in thin air
+    heroLight = new THREE.PointLight(0xd6e6ff, 0, 70); scene.add(heroLight);   // a cool rim on the hardware while it unfolds
     koBoost.visible = false; satG.add(koBoost); koPad = spr(0xffb060, 1, 0); koPad.material.depthTest = false; koPad.visible = false; scene.add(koPad);   // the glow on the ground under it at liftoff
     koDeck = new THREE.Group(); const dk = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.7, .7, 28), M.dark); dk.position.y = -.35; koDeck.add(dk);   // and what it stands on: a launch platform at sea, with a service tower
     const tw = new THREE.Mesh(new THREE.BoxGeometry(.45, 7.5, .45), M.silver); tw.position.set(-2.1, 3.75, .4); koDeck.add(tw); const arm = new THREE.Mesh(new THREE.BoxGeometry(1.5, .16, .16), M.silver); arm.position.set(-1.3, 5.6, .4); koDeck.add(arm);
@@ -545,7 +580,7 @@ gfx.frame = function () {
     post.blur.uniforms.tIn.value = post.b.texture; post.blur.uniforms.uDir.value.set(0, 1 / post.a.height); pass(post.blur, post.a);
     post.blur.uniforms.tIn.value = post.a.texture; post.blur.uniforms.uDir.value.set(1 / post.c.width, 0); pass(post.blur, post.d);
     post.blur.uniforms.tIn.value = post.d.texture; post.blur.uniforms.uDir.value.set(0, 1 / post.c.height); pass(post.blur, post.c);
-    const u = post.comp.uniforms; u.tScene.value = post.scene.texture; u.tB1.value = post.a.texture; u.tB2.value = post.c.texture; u.uTime.value = G.clock % 100; u.uBurn.value = alt ? 0 : G.burn; u.uFocus.value = alt ? 0 : Math.max(G.focusK || 0, (G.teachK || 0) * .6);
+    const u = post.comp.uniforms; u.tScene.value = post.scene.texture; u.tB1.value = post.a.texture; u.tB2.value = post.c.texture; u.uTime.value = G.clock % 100; u.uBurn.value = alt ? 0 : G.burn; u.uFocus.value = alt ? 0 : Math.max(G.focusK || 0, (G.teachK || 0) * .6, (G.liveK || 0) * .85);
     pass(post.comp, null);
   } else { renderer.setRenderTarget(null); renderer.render(sc, cm); }
 };
@@ -561,7 +596,7 @@ gfx.view = function (dt) {
   const G = CC.G, f = frac(G.s / K.LAP), L = CC.light(f), dayF = smooth(0, .3, L);
   const live = G.mode === 'run' || G.mode === 'final' || G.mode === 'count', intro = G.mode === 'intro';
   const final = G.mode === 'final';
-  earth.rotation.x = G.s / R;
+  CX = G.x; earth.rotation.x = G.s / R; earth.rotation.z = CX / R; earth.position.x = CX; atmoMesh.position.x = CX; atmoMat.uniforms.uCenter.value.x = CX;
 
   // sun, sky and light
   const sy = lerp(.12, .45, L), sn = 1 / Math.hypot(.5, sy, .7);
@@ -570,7 +605,7 @@ gfx.view = function (dt) {
   sunLight.color.setRGB(1, lerp(.5, .96, smooth(.15, .75, L)), lerp(.25, .9, smooth(.15, .75, L)));
   sunLight.intensity = 2.6 * dayF;
   hemi.groundColor.setRGB(lerp(.06, .30, L), lerp(.10, .52, L), lerp(.16, .62, L)); hemi.intensity = .45 + .35 * L;
-  let koFill = 0; if (intro) { koFill = (1 - (G.finK || 0)) * (.45 + .55 * smooth(17, 18.6, G.koT)) * (1 - smooth(29.5, 32.5, G.koT)); hemi.intensity += .75 * koFill; hemi.groundColor.lerp(T.col2.setRGB(.42, .56, .7), koFill); }   // the kick-off happens at night: enough fill to see the hardware
+  let koFill = 0; if (intro) { koFill = (1 - (G.finK || 0)) * (.4 + .6 * smooth(CC.KO.arr - .6, CC.KO.arr + 1, G.koT)) * (1 - smooth(CC.KO.bogey - 1.3, CC.KO.bogey + 1.7, G.koT)); hemi.intensity += .75 * koFill; hemi.groundColor.lerp(T.col2.setRGB(.42, .56, .7), koFill); }   // the kick-off happens at night: enough fill to see the hardware
   hemi.color.setRGB(.039 + .4 * koFill, .063 + .46 * koFill, .094 + .54 * koFill);
   for (const m of pbr) m.envMapIntensity = .1 + .95 * L + .5 * koFill;
   for (const m of ship.M.list) if (m.envMapIntensity !== undefined) m.envMapIntensity = .1 + .95 * L;
@@ -588,7 +623,7 @@ gfx.view = function (dt) {
   u.uDim.value = fk;
   const sq = G.sq || 0, bm = gfx.bm, bz = live ? (G.bz || 0) : 0, beamOn = G.mode === 'run' || (G.mode === 'count' && G.dep >= 1) || (intro && G.koBeam);
   u.uSw.value.set(frac(.5 + (G.s + (bm.near + bm.far) / 2 + bz) / K.SPHERE), .5 - ((G.x + K.SW_OFF + sq) / R) / K.BAND, (bm.far - bm.near) / 2 / K.SPHERE, bm.half / (R * K.BAND));
-  u.uSwOn.value = beamOn ? (G.jammed ? (Math.random() < .35 ? .5 : 0) : .55 + .5 * (G.charging ? 1 : G.pulse)) : 0;   // jammed: the swath on the ground stutters and dies
+  u.uSwOn.value = beamOn ? (G.jammed || G.dead ? (Math.random() < (G.dead ? .12 : .35) ? .5 : 0) : .55 + .5 * (G.charging ? 1 : G.pulse)) : 0;   // jammed: the swath on the ground stutters and dies
   u.uFlash.value.z = Math.max(0, u.uFlash.value.z - dt * 7);
   let dEye = f * K.LAP - P.cyclone.f * K.LAP; if (dEye > K.LAP / 2) dEye -= K.LAP;
   if (Math.abs(dEye) < 420) {   // lightning inside the storm when you are near it
@@ -599,22 +634,31 @@ gfx.view = function (dt) {
 
   // your satellite
   rig.position.x = G.x;
-  const lean = G.vx / CC.L.latV;
-  satG.rotation.z = .4 - lean * .5; satG.rotation.y = -lean * .14; { const wd = CC.dmgOf(CC.store).wheels || 0; satG.rotation.z += Math.sin(G.clock * 4.3) * .04 * wd; satG.rotation.x = Math.sin(G.clock * 3.1 + 1) * .025 * wd; }   // failing wheels: the satellite cannot hold still satG.position.y = ALT + Math.sin(G.clock * 1.6) * .1;
+  { const LV = Math.max(1, CC.L.latV), flying = G.mode === 'run' || G.mode === 'final' || G.mode === 'count';
+    const acc = flying && dt > 0 ? clamp((G.vx - rcs.pv) / dt / (LV * 9), -1, 1) : 0; rcs.pv = G.vx; rcs.a += (acc - rcs.a) * Math.min(1, dt * 26);
+    const fire = Math.abs(rcs.a) > .1 && !G.dead ? rcs.a : 0;                                       // which way it is being pushed, if at all
+    rcs.kv += (fire * 16 - rcs.kick * 95 - rcs.kv * 14) * dt; rcs.kick += rcs.kv * dt;                // the nudge, sprung back by the wheels
+    satG.rotation.z = .4 + clamp(rcs.kick, -.06, .06); satG.rotation.y = 0;                          // rolled 23 degrees to look sideways, and held there
+    if (fire) { rcs.emit -= dt; if (rcs.emit <= 0) { rcs.emit = .034; const p = (fire > 0 ? rcs.L : rcs.R).find(o => o.age >= RCS_T); if (p) { p.age = 0; p.pw = clamp(Math.abs(fire) * 1.5, .35, 1); p.j = Math.random(); } } }   // pushed to the right by the thruster on the left
+    for (const side of ['L', 'R']) { const sd = side === 'L' ? -1 : 1; for (const p of rcs[side]) { if (p.age >= RCS_T) { if (p.s.visible) p.s.visible = false; continue; } p.age += dt; const u = Math.min(1, p.age / RCS_T);
+      p.s.visible = true; const len = (2.6 + u * 5.4) * (.65 + .5 * p.pw); p.s.position.set(sd * (1.2 + u * 7), ALT - .36 + (p.j - .5) * .8 * u, .1 + (p.j - .5) * 1.5 * u); p.s.scale.set(len, len * (.5 + .35 * u), 1); p.s.material.opacity = Math.min(1, 1.7 * Math.pow(1 - u, 1.25) * p.pw); } }
+    rcs.flare += ((fire ? Math.min(1, Math.abs(fire) * 2) : 0) - rcs.flare) * Math.min(1, dt * 22); for (const sd of [-1, 1]) { const fl = rcs.lamp[sd < 0 ? 0 : 1], on = fire && (fire > 0) === (sd < 0) ? rcs.flare : 0; fl.visible = on > .02; fl.position.set(sd * .95, ALT - .36, .1); fl.scale.setScalar(.9 + 1.3 * on); fl.material.opacity = on; } }   // and the nozzle itself lights up while it fires   // each burst is a short jet that widens and is gone in a third of a second
+  { const wd = CC.dmgOf(CC.store).wheels || 0; satG.rotation.z += Math.sin(G.clock * 4.3) * .04 * wd; satG.rotation.x = Math.sin(G.clock * 3.1 + 1) * .025 * wd; }   // failing wheels: the satellite cannot hold still
   { /* Burn-up. The satellite tumbles, sinks toward the air, glows, comes apart and leaves a streak. Everything here is a function of how long it has been falling. */
     const bt = G.mode === 'burn' ? G.burnT || 0 : 0, gone = G.mode === 'fail' && G.burnedUp;
     if (!burnFx.length) { for (let i = 0; i < 11; i++) { const s = spr(0xffb060, 1, 0); if (i > 0) { s.material.blending = THREE.NormalBlending; s.material.depthTest = false; } s.renderOrder = 20 - i; s.visible = false; rig.add(s); burnFx.push(s); } }   // the head glows additively; the trail is ordinary paint, so it also shows over white cloud
     satG.visible = !gone; satG.position.z = 0;
     /* The kick-off: the satellite rides its rocket up a quarter-ellipse, straight up off the ground and level by the time it is at height. The booster is a child of the satellite
        group, so it follows; at separation it falls back along the track. */
-    if (intro) { koPosed = true; const u = G.koU || 0, a = u * Math.PI / 2, F = ship.fair || { r: 3.2, len: 12, y: 1, z: 0 }, burn = G.koBurn || 0, sep = G.koSep || 0;
-      const gY = -74 * 74 / (2 * R), k = .3 + .7 * smooth(.1, .92, u), y0 = gY + .55 + (14.5 + F.len / 2) * .3, slid = G.s - (G.koS0 || G.s);   // the ground curves away: at the pad it is a little below the track's zero
-      koDeck.visible = slid < 420 && (G.finK || 0) < .6; if (koDeck.visible) { const z = 74 + slid; koDeck.position.set(0, R * (Math.cos(z / R) - 1) + .5, R * Math.sin(z / R)); koDeck.rotation.x = z / R; }   // the platform stays on the sea as the ground starts to slide away underneath   // the whole stack is drawn small on the ground and at its flying size by the time it is level: at true scale the rocket would be taller than the orbit
-      satG.scale.setScalar(k); satG.position.set(0, y0 + (ALT - y0) * Math.sin(a), 74 * Math.cos(a)); satG.rotation.set(Math.atan2((ALT - y0) * Math.cos(a), 74 * Math.sin(a) + 1e-4), 0, .4 * (G.dep || 0));
-      const rb = F.r * .86; koBoost.visible = sep < 1; koBoost.scale.set(rb, rb, 1); koBoost.position.set(0, F.y - sep * sep * 16, F.z + F.len / 2 + sep * sep * 70); koBoost.rotation.x = -sep * .9;
-      const fl = .85 + .15 * Math.sin(G.clock * 43), pg = burn * (1 - smooth(.03, .32, u)) * (1 - (G.finK || 0)); koPad.visible = pg > .01; koPad.position.set(0, gY + 1.6, 74.5); koPad.scale.setScalar((13 + 9 * burn) * fl); koPad.material.opacity = .95 * pg;
-      for (const f of koFlame) { f.visible = burn > .02; const sc = f.userData.s * fl * (.4 + .6 * burn); f.scale.set(sc / rb, sc / rb, 1); f.material.opacity = f.userData.o * burn; }
-    } else if (koPosed) { koPosed = false; satG.position.set(0, ALT, 0); satG.rotation.x = 0; satG.scale.setScalar(1); koBoost.visible = false; koPad.visible = false; koDeck.visible = false; }
+    if (intro) { koPosed = true; const KO = CC.KO, u = G.koU || 0, burn = G.koBurn || 0, y0 = R * (Math.cos(KO_Z0 / R) - 1) + 1, fl = .85 + .15 * Math.sin(G.clock * 43), nearK = 1 - (G.finK || 0);
+      koDeck.visible = false; koBoost.visible = false;                                                   // the rocket itself is never shown: only its light
+      satG.scale.setScalar(1); satG.position.set(0, ALT, 0); satG.rotation.set(0, 0, .4 * (G.dep || 0)); satG.visible = G.koT >= KO.arr - .25;   // on station as the light goes out
+      /* The climb, watched from where the satellite will be let go: a light coming up off the night side behind you, turning over onto the orbit and arriving. */
+      koGlow.forEach((sp, i) => { const lag = i < 2 || i === 6 ? 0 : (i - 1) * (.01 + .045 * (1 - u)), uu = Math.max(0, u - lag), aa = uu * Math.PI / 2;
+        sp.position.set(0, y0 + (ALT - y0) * Math.sin(aa), KO_Z0 * Math.cos(aa)); sp.visible = burn > .02 && u - lag > 0;
+        const far = i === 6 ? smooth(.25, .8, u) * (1 - smooth(.9, 1, u)) : 1; sp.scale.setScalar(sp.userData.s * (.5 + .9 * u) * fl * (i === 6 ? .5 + 1.6 * u : 1)); sp.material.opacity = sp.userData.o * burn * far * (.35 + .65 * nearK); });
+      koPad.visible = burn > .02 && u < .45; koPad.position.set(0, y0 + 1, KO_Z0); koPad.scale.setScalar((30 + 22 * burn) * fl); koPad.material.opacity = .9 * burn * (1 - u / .45);
+    } else if (koPosed) { koPosed = false; satG.position.set(0, ALT, 0); satG.rotation.x = 0; satG.scale.setScalar(1); koBoost.visible = false; koPad.visible = false; koDeck.visible = false; for (const sp of koGlow) sp.visible = false; heroLight.intensity = 0; }
     if (bt > 0) {
       const fall = smooth(.5, 5, bt), heat = smooth(1.1, 3.2, bt), spin = bt * bt * .55; burnFall = fall;
       satG.rotation.x += spin * 1.3; satG.rotation.y += spin * .7; satG.rotation.z += spin; satG.position.y = ALT - fall * (ALT - 3.2); satG.position.z = -fall * 26;
@@ -629,8 +673,8 @@ gfx.view = function (dt) {
   const counting = G.mode === 'count';
   ship.setDeploy(counting || intro ? G.dep : 1); ship.fairing(counting || intro ? G.fair : -1); ship.blink(G.clock); ship.setScars(CC.dmgTotal(CC.store));
   chirpLight.position.set(G.x + 2, ALT - 2, -3); chirpLight.intensity = (G.charging ? .6 + G.charge : G.pulse) * 1.6;
-  if (intro && G.koBurn > 0) { const th = satG.rotation.x, back = ((ship.fair ? ship.fair.len / 2 : 7) + 17) * satG.scale.x;   // on the way up the rocket is lit by its own flame
-    chirpLight.position.set(4 * satG.scale.x, satG.position.y - Math.sin(th) * back, satG.position.z + Math.cos(th) * back); chirpLight.intensity = 1.5 * G.koBurn; }
+  if (intro) { const KO = CC.KO, k = smooth(KO.arr - .4, KO.arr + 1.2, G.koT) * (G.koCam || 0); heroLight.position.set(-11, ALT + 8, 9); heroLight.intensity = 2.1 * k;   // the close-up: a cool rim from behind, and a little warmth from the camera's side
+    chirpLight.position.set(7, ALT - 4, -12); chirpLight.intensity = Math.max(chirpLight.intensity, .8 * k); }
 
   // swath, power needle and the press line
   let any = false;
@@ -652,7 +696,8 @@ gfx.view = function (dt) {
   if (G.finK > 0 && G.mode === 'title') G.finK = Math.max(0, G.finK - dt * 1.1);   // back from the finale: the camera comes in again instead of cutting
   G.camBlend = lerp(G.camBlend, live || G.mode === 'burn' || G.finK > 0 || G.mode === 'intro' ? 1 : 0, Math.min(1, dt * (live ? 2.2 : 1.4)));   // the fall is watched from the flight view, not from the title's
   const k = G.camBlend * G.camBlend * (3 - 2 * G.camBlend), tall = gfx.VW < gfx.VH;
-  T.c1.set(G.x * .85, ALT + 30 + G.burn * 1.5, 26 + G.burn * 3); T.l1.set(G.x * .93 + 2.5, ALT - 18 - burnFall * 9, -44 - burnFall * 10);   // and the camera follows it down a little
+  const fw = K.W, wideK = fw > 1 ? 1 : 0; camLean += (clamp(G.vx / Math.max(1, CC.L.latV), -1, 1) * (live ? 1 : 0) - camLean) * Math.min(1, dt * 3.5);   // how hard you are going sideways, smoothed
+  T.c1.set(G.x - .15 * G.x / fw - wideK * camLean * 5, ALT + 30 + G.burn * 1.5, 26 + G.burn * 3); T.l1.set(G.x - .07 * G.x / fw + 2.5 + wideK * camLean * 3.5, ALT - 18 - burnFall * 9, -44 - burnFall * 10);   // and the camera follows it down a little
   T.c0.set(G.x + 7 + Math.sin(G.clock * .2) * 2, ALT + (tall ? 60 : 34) + Math.sin(G.clock * .13), tall ? 22 : 10); T.l0.set(G.x + (tall ? 5.1 : -1), ALT, tall ? 22 : -3);
   const lift = (1 - k) * 200;                                        // title and results hang high above the weather; the run dives down to flight altitude
   rig.position.y = lift;
@@ -663,17 +708,20 @@ gfx.view = function (dt) {
   G.shake = Math.max(0, G.shake - dt * 2.6);
   const sh = G.shake * 1.5 + G.burn * .07;
   camera.position.x += (Math.random() - .5) * sh; camera.position.y += (Math.random() - .5) * sh;
-  T.up.set(-.5 * (1 - k), k, -.87 * (1 - k)).normalize(); camera.up.copy(T.up);
-  if (G.mode === 'intro' && G.koCam > 0) { const q = G.koCam, e = q * q * (3 - 2 * q), sy = satG.position.y, sz = satG.position.z;   // the kick-off: low and to one side of the climb, then round behind into the play position
-    const w = smooth(.08, .9, G.koU || 0);   // beside the pad while it stands upright; behind and above once it has pitched over, so the whole stack and its flame fit an upright screen
-    const c = smooth(17.3, 19.5, G.koT);   // and in close for the release and the unfolding
-    T.ip.set(lerp(lerp(11, 14, w), 11, c) * (tall ? 1 : 1.3), sy * lerp(.75, 1, w) + lerp(lerp(3, 9, w), 13, c), sz + lerp(lerp(17, 66, w), 25, c)); T.il.set(0, sy - w * (1 - c), sz + 12 * w * (1 - c) - c); camera.position.lerp(T.ip, e); T.a.lerp(T.il, e); }
+  T.up.set(-.5 * (1 - k), k, -.87 * (1 - k)).normalize(); camera.up.copy(T.up);   // the horizon stays level: the camera trails the satellite across the field, it does not bank with it
+  if (G.mode === 'intro' && G.koCam > 0) { const KO = CC.KO, q = G.koCam, e = q * q * (3 - 2 * q), t = G.koT, u = G.koU || 0;   // the kick-off's own camera
+    const hq = smooth(KO.arr - 1.2, KO.cam0 + .4, t), az = lerp(2.86, .5, hq), rr = (tall ? 27 : 18) * lerp(1.08, .92, Math.sin(hq * Math.PI)), up = lerp(1.6, 6.5, hq);   // in front of it looking back, round its sunward side, to behind and above
+    T.ip.set(Math.sin(az) * rr, ALT + up, Math.cos(az) * rr);
+    const aa = u * Math.PI / 2, y0 = R * (Math.cos(KO_Z0 / R) - 1) + 1, w = (1 - smooth(.55, 1, u)) * .8;   // until it arrives, the eye is on the light
+    T.il.set(0, lerp(ALT - .4, y0 + (ALT - y0) * Math.sin(aa), w), lerp(0, KO_Z0 * Math.cos(aa), w)); camera.position.lerp(T.ip, e); T.a.lerp(T.il, e); }
   /* The finale: the camera leaves. From the chase pose it backs straight out until the whole planet fits the frame, a little above the orbit's plane so the orbit reads as a ring. */
   if (G.finK > 0) { const q = G.finK, e = q * q * q * (q * (q * 6 - 15) + 10), D = R * (tall ? 3.9 : 2.9), az = .42 + (G.finT || 0) * .012;   // nearly in the orbit's plane, so the orbit crosses the face of the planet instead of circling its edge
     T.fp.set(Math.sin(az) * .82, .5, Math.cos(az) * .82).normalize().multiplyScalar(D); T.fp.y -= R; T.fl.set(0, -R * (tall ? 1.3 : 1.06), 0);
     camera.position.lerp(T.fp, e); T.a.lerp(T.fl, e); }
+  if (G.rearT > 0 && live) { camera.position.set(G.x + (tall ? 2.2 : 4.4), ALT + 2.9, tall ? -19 : -15); T.a.set(G.x - .4, ALT - .2, 9); camera.up.set(0, 1, 0); }   // the look behind: from just ahead of the satellite, back along the orbit
   camera.lookAt(T.a);
-  const fov = baseFov + G.burn * 8 * (1 - .6 * fe) - (1 - k) * 22 - fe * 4.5;
+  const koLens = G.mode === 'intro' ? (G.koCam || 0) * (1 - (G.finK || 0)) * smooth(CC.KO.arr - 2.5, CC.KO.arr + 1, G.koT) : 0;   // the close-up is shot on a longer lens
+  const fov = baseFov + G.burn * 8 * (1 - .6 * fe) - (1 - k) * 22 - fe * 4.5 - koLens * (tall ? 20 : 16);
   if (Math.abs(camera.fov - fov) > .02 || camera.userData.a !== camera.aspect) { camera.fov = fov; camera.userData.a = camera.aspect; camera.updateProjectionMatrix(); }
 
   // stars fade in daylight; the sun sinks behind the limb as night comes
@@ -694,7 +742,7 @@ gfx.view = function (dt) {
     const tk = live ? G.trk : null, hot = tk ? (G.jammed ? 1 : tk.warn > 0 ? .6 : 0) : 0; jamHalo.visible = hot > 0;
     if (hot) { jamHalo.scale.setScalar((G.jammed ? 26 : 12) * (.8 + .4 * Math.random())); jamHalo.material.opacity = (G.jammed ? .55 : .8) * (Math.random() < .8 ? 1 : .2); }
     bogeyLight.material.color.setHex(hot ? 0xff3df0 : off ? 0xd8c8ff : COL.bogey); }
-  bogeyG.visible = G.gap < 1400 && G.mode !== 'title' && !(G.mode === 'intro' && !G.koBogey);
+  bogeyG.visible = G.gap < 1400 && G.mode !== 'title' && !(G.mode === 'intro' && !G.koBogey) && !G.cold;
   const stare = live && !final && G.spotTgt;
   lockLine.visible = final || !!stare;
   if (stare) { ahead({ position: T.v }, stare.s - G.s, stare.x, 1); const p = lockLine.geometry.attributes.position; p.setXYZ(0, G.x, ALT, 0); p.setXYZ(1, T.v.x, T.v.y, T.v.z); p.needsUpdate = true; lockMat.opacity = .5 + .5 * G.charge; lockMat.color.setHex(0xc79bff); }
@@ -707,13 +755,16 @@ gfx.view = function (dt) {
   // targets: a marker each
   for (const m of markers) m.g.visible = false;
   for (const kx in eventLabels) eventLabels[kx].visible = false;
-  let ai = 0, bi = 0, rfi = 0, dui = 0, dki = 0, tli = 0, rpi = 0, uli = 0; const rki = { nav: 0, atc: 0, tv: 0 }; for (const l of aisTags.concat(boxTags, rfTags, duoTags, dkTags, telTags, rfKind.nav, rfKind.atc, rfKind.tv, upLines, waves, packets)) l.visible = false; for (const rp of ripples) rp.g.visible = false; let pki = 0;
+  let ai = 0, bi = 0, rfi = 0, dui = 0, dki = 0, tli = 0, rpi = 0, uli = 0, spi = 0; const rki = { nav: 0, atc: 0, tv: 0 }; for (const l of aisTags.concat(boxTags, rfTags, duoTags, dkTags, telTags, spTags, rfKind.nav, rfKind.atc, rfKind.tv, upLines, waves, packets)) l.visible = false; for (const rp of ripples) rp.g.visible = false; let pki = 0;
+  let rti = 0; for (const l of repTags) l.visible = false;
   noAisTag.visible = !!(G.noAis && G.t - G.noAis.t < 2.4 && G.noAis.s - G.s > -40); if (noAisTag.visible) ahead(noAisTag, G.noAis.s - G.s, G.noAis.x, 11);
   for (const t of CC.targets) {
     const ds = t.s - G.s;
     if (ds < -70 || ds > 700) continue;
     if ((t.dark || t.rf) && !t.rev) continue;                                                    // nobody knows this one is there yet
     if (!t.state && t.type === 'darkship' && t.need === 'spot' && dki < dkTags.length) { const l = dkTags[dki++]; ahead(l, ds, t.x, 22); l.visible = true; }   // labelled from as far as it can be seen
+    if (!t.state && t.rep && rti < repTags.length) { const l = repTags[rti++]; ahead(l, ds, t.x, G.frLive && G.frLive.s === t.s ? clamp(15 + ds * .115, 17, 62) + 12 : 22); l.visible = true; }
+    if (!t.state && t.need === 'spot' && t.type !== 'darkship' && t.type !== 'tel' && !t.site && !t.vent && !t.rep && G.im !== 'spot' && ds < 760 && spi < spTags.length) { const l = spTags[spi++]; ahead(l, ds, t.x, 22); l.visible = true; }   // until you are in SPOT
     if (!t.state && t.type === 'tel' && t.need === 'spot' && tli < telTags.length) { const l = telTags[tli++]; ahead(l, ds, t.x, 22); l.visible = true; }
     if (!t.state && ds < 460) {
       if (t.ais && ai < aisTags.length) { const l = aisTags[ai++]; ahead(l, ds, t.x, 10); l.visible = true; }
@@ -732,15 +783,16 @@ gfx.view = function (dt) {
     }
     const m = markers[t.id % markers.length], a = ahead(m.g, ds, t.x, 0);
     m.g.rotation.set(-a, 0, 0); m.g.visible = true; m.gem.rotation.y += dt * 2.4;
-    const base = t.event ? COL.event : t.rf ? (t.rfk === 'up' ? 0xffb52e : 0x8fa3ad) : t.site ? 0x7fe6ff : t.need === 'spot' ? 0xc79bff : t.need === 'scan' ? 0xf2f6f8 : COL.chirp;
-    m.sqr.visible = t.need === 'spot' && !t.state; m.sqr.scale.setScalar(t.wide || 1); m.wide.visible = !!t.lead && !t.state; m.lm.color.setHex(base); m.lm.opacity = .55 + .4 * Math.sin(G.clock * 7);
+    const base = t.rep ? 0x8ff5e0 : t.event ? COL.event : t.rf ? (t.rfk === 'up' ? 0xffb52e : 0x8fa3ad) : t.site ? 0x7fe6ff : t.need === 'spot' ? 0xa468ff : t.need === 'scan' ? 0xf2f6f8 : COL.chirp;
+    m.sqr.visible = t.need === 'spot' && !t.state; m.sqr.scale.setScalar(t.wide || 1); m.tile.visible = m.sqr.visible && !t.site; m.tile.scale.setScalar((t.wide || 1) * clamp(ds / 210, 1, 3.4));   // drawn larger while it is far away, so it can be seen coming; true size from 210 km in m.wide.visible = !!t.lead && !t.state; m.lm.color.setHex(base); m.lm.opacity = .55 + .4 * Math.sin(G.clock * 7);
     if (t.fake && !t.state) m.g.visible = (G.clock * 9 % 1) < .72;                                    // a decoy gives itself away by flickering
-    if (!t.state) { m.gem.scale.setScalar((t.event ? 1.5 + Math.sin(G.clock * 9) * .25 : 1) * (t.inSw ? 1.5 : 1) * (1 + .35 * pop)); m.ring.scale.setScalar(t.event ? 1.5 : 1); m.mat.opacity = .9; m.mat.color.setHex(t.inSw ? 0xffffff : base); if (t.need === 'scan' && !t.lead) m.gem.scale.multiplyScalar(.7); }
+    if (!t.state) { m.gem.scale.setScalar((t.event ? 1.5 + Math.sin(G.clock * 9) * .25 : 1) * (t.inSw ? 1.5 : 1) * (1 + .35 * pop)); m.ring.scale.setScalar(t.event ? 1.5 : 1); m.mat.opacity = .9; m.mat.color.setHex(t.inSw ? (t.need === 'spot' && !t.site ? 0xc9a6ff : 0xffffff) : base); if (t.need === 'scan' && !t.lead) m.gem.scale.multiplyScalar(.7); }
     else if (t.state === 'miss') { m.mat.opacity = .22; m.mat.color.setHex(0x5b6676); m.gem.scale.setScalar(1); m.ring.scale.setScalar(1); }
     else { t.fx = Math.max(0, t.fx - dt * 1.6); m.ring.scale.setScalar(1 + (1 - t.fx) * 2.4); m.gem.scale.setScalar(.2 + t.fx * 1.6); m.mat.opacity = t.fx * .9; m.mat.color.setHex(t.state === 'A' ? COL.good : 0xffffff); }
     if (t.event && !t.state && eventLabels[t.type]) { const lb = eventLabels[t.quiet ? 'volq' : t.type]; ahead(lb, ds, t.x, 21); lb.visible = true; }
     if (t.site && !t.state) { const st = G.sites && G.sites[t.site], rev = CC.siteRev(t, st), lb = eventLabels[t.type === 'town' ? (rev ? 'town1' : 'town0') : rev ? 'site1' : 'site0']; ahead(lb, ds, t.x, 21); lb.visible = true; }
     if (t.vent && !t.state) { const lb = eventLabels.vent; ahead(lb, ds, t.x, 21); lb.visible = true; }
+    if (t.key && !t.rep && !t.state) { const lb = eventLabels.key; ahead(lb, ds, t.x, 21); lb.visible = true; }
   }
   /* the finale's cast: the orbit as a thin ring and every satellite on it as a point of light with a tail. You, the bogey ahead of you, your sisters spread round behind,
      and late on, a third light climbing onto an orbit of its own. */
@@ -789,7 +841,7 @@ gfx.view = function (dt) {
     const nb = Math.floor((G.s + 70) / K.LAP) + 1, ds = nb * K.LAP - G.s;
     lapGate.visible = (G.mode === 'run' || G.mode === 'final') && ds < 900;
     if (lapGate.visible) {
-      const a = ahead(lapGate, ds, 0, 0); lapGate.rotation.set(-a, 0, 0); gateMat.opacity = .5 + .25 * Math.sin(G.clock * 6);
+      const a = ahead(lapGate, ds, 0, 0); lapGate.rotation.set(-a, 0, -aheadB); lapGate.scale.x = K.W; gateLabel.scale.x = 52 / K.W; gateMat.opacity = .5 + .25 * Math.sin(G.clock * 6);
       if (gateN !== nb + 1) { gateN = nb + 1; const e = labels.find(l => l.s === gateLabel); e.lines = ['ORBIT ' + gateN, 'START']; const old = gateLabel.material.map; gateLabel.material.map = labelTex(e.lines, e.color); if (old) old.dispose(); }
     }
   }
@@ -833,6 +885,22 @@ gfx.view = function (dt) {
   }
 
   // the lane you flew on the last pass over a watch site: put the swath centre on it and the two images line up
+  { const run = G.mode === 'run' || G.mode === 'final', g0 = run && CC.ghostX ? CC.ghostX(G.s, 1) : NaN, near = !isNaN(g0) && Math.abs(G.x - g0) < 3 * (1 + (K.W - 1) * .45);   // on last orbit's line the ribbon lights up
+    ghostOn += ((near ? 1 : 0) - ghostOn) * Math.min(1, dt * 8);
+    ghostRib.forEach((rb, i) => { let any = false; const sA = Math.ceil((G.s - 40) / GH_DS) * GH_DS, wv = i ? .3 : .55, lum = i ? .14 : .42 + .2 * ghostOn;
+      for (let k = 0; k < GH_N; k++) { const s = sA + k * GH_DS, ds = s - G.s, gx = run ? CC.ghostX(s, i + 1) : NaN, o = k * 6, ok = !isNaN(gx);
+        if (ok) { any = true; ahead(ghostP, ds, gx, ALT - .35); } else if (!k) ghostP.position.set(G.x, ALT, 0);
+        const p = ghostP.position, w = wv * (1 + Math.max(0, ds) / 320), dash = Math.round(s / GH_DS) % 2 ? 1 : .12, c = ok ? lum * dash * smooth(6, 40, ds) * (1 - smooth(360, 650, ds)) : 0;
+        rb.pos[o] = p.x - w; rb.pos[o + 1] = p.y; rb.pos[o + 2] = p.z; rb.pos[o + 3] = p.x + w; rb.pos[o + 4] = p.y; rb.pos[o + 5] = p.z;
+        const cr = c * lerp(.45, .8, ghostOn), cg = c * lerp(.9, 1, ghostOn), cb = c; rb.col[o] = rb.col[o + 3] = cr; rb.col[o + 1] = rb.col[o + 4] = cg; rb.col[o + 2] = rb.col[o + 5] = cb; }
+      rb.m.visible = any; if (any) { rb.m.geometry.attributes.position.needsUpdate = true; rb.m.geometry.attributes.color.needsUpdate = true; } });
+    /* the interferogram on the ground: faint and full of stripes while you are off the line, opening into clean rings as you come onto it, and bright the moment the second image is taken */
+    const fr = u.uFr.value, fp = u.uFrP.value, h = G.frHit, lv = G.frLive, age = h ? G.clock - h.c0 : 9;
+    if (run && h && age < 3.4) { fr.set(h.x, frac(h.s / K.LAP) * K.LAP, 36, h.lost ? .55 * (1 - smooth(.4, 1.3, age)) : 1 - smooth(1.8, 3.4, age)); fp.set(h.rings, h.ramp, h.noise, lerp(.55, 1, smooth(0, .28, age))); }
+    else if (run && lv) { const ds = lv.s - G.s, coh = 1 - lv.noise; fr.set(lv.x, frac(lv.s / K.LAP) * K.LAP, 36, (.25 + .4 * coh) * (1 - smooth(380, 560, ds))); fp.set(lv.rings, lv.ramp, lv.noise, .72); }
+    else fr.w = 0;
+    { const on = run && lv && !(h && age < .6), ds = on ? lv.s - G.s : 0; holoK += ((on && ds > 40 ? 1 : 0) - holoK) * Math.min(1, dt * 7); holo.visible = holoK > .02 && !!lv;
+      if (holo.visible) { const sc = clamp(15 + ds * .115, 17, 62); ahead(holo, ds, lv.x, 7 + sc / 2); holo.quaternion.copy(camera.quaternion); holo.scale.set(sc, sc, 1); holo.material.uniforms.uP.value.set(lv.rings, lv.ramp, lv.noise, holoK * (1 - smooth(470, 560, ds))); holo.userData.top = 7 + sc + 4; } } }
   ghostSp.visible = !!(live && G.ghost && G.ghost.s - G.s > -10 && G.ghost.s - G.s < 640); laneTag.visible = ghostSp.visible && G.ghost.s - G.s > 70;
   if (ghostSp.visible) { ahead(ghostSp, G.ghost.s - G.s, G.ghost.x, 1.5); ghostSp.scale.setScalar(13 + 2 * Math.sin(G.clock * 6)); ahead(laneTag, G.ghost.s - G.s, G.ghost.x, 9); }
   // focus time: a ring closes on each threat in your path and touches it as it reaches you

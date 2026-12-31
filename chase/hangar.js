@@ -9,7 +9,7 @@ const H = CC.hangar = { open: false };
 const SHIP_Y = 3.4;
 let scene, cam, reflCam, reflRT, stage, floor, floorMat, padMat, ship = null, built = false;
 let yaw = .9, vyaw = 0, pitch = .36, zoom = 1, idle = 9, ex = 0, exTo = 0, dep = 1, depGo = false, clock = 0, off = { x: 0, y: 0 }, fit = 30;
-const view = { ship: 'dart', tab: 'frame', preview: null, part: null, note: '', mod: null };
+const view = { ship: 'kite', tab: 'frame', preview: null, part: null, note: '', mod: null };
 const spots = [], v = new THREE.Vector3();
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const hex = c => '#' + ('000000' + c.toString(16)).slice(-6);
@@ -232,7 +232,7 @@ function render() {
     { const card = el('div', 'hinfo'); card.appendChild(el('b', '', n ? 'Constellation of ' + (n + 1) : 'One satellite'));
       card.appendChild(el('p', '', n ? 'Your sisters follow the same track over the ground, spaced in time. One passes any place ' + gap + ' minutes after you.' : 'A sister satellite follows the same track over the ground, 47 minutes behind you. Everything you image, it sees again.'));
       const pips = el('div', 'fpips'); for (let i = 0; i < F.max; i++) pips.appendChild(el('i', i === 0 ? 'me' : i <= n ? 'f' : '')); card.appendChild(pips);
-      if (n) { card.appendChild(el('small', '', 'Each station pass: ' + M(F.pass * n) + ' from their own orders · ' + (F.hand * n === 1 ? 'one missed marker' : 'up to ' + F.hand * n + ' missed markers') + ' taken per half orbit · watched targets pay +' + Math.round(CC.lookSum(n) * 100) + '%'));
+      if (n) { card.appendChild(el('small', '', 'Each station pass: ' + M(F.pass * n) + ' from their own orders · ' + (F.hand * n === 1 ? 'one missed marker' : 'up to ' + F.hand * n + ' missed markers') + ' taken per half orbit · watched markers pay +' + Math.round(CC.lookSum(n) * 100) + '%'));
         card.appendChild(el('small', '', 'Service life left, in orbits: ' + f.map(v => Math.ceil(v / 2)).join(' · '))); }
       else card.appendChild(el('small', '', 'Each sister: ' + M(F.pass) + ' a station pass from its own orders · takes ' + (F.hand === 1 ? 'one marker' : F.hand + ' markers') + ' you miss per half orbit · looks again at everything worth watching. It lasts ' + F.life / 2 + ' orbits, then burns up.'));
       const b = el('button', 'hbtn on', price ? (view.buy === 'fleet' ? 'Tap again · ' : 'Launch sister ' + (n + 1) + ' · ') + M(price) : 'Full ring: twelve satellites');
@@ -241,13 +241,13 @@ function render() {
         else { CC.buySister(s); view.buy = null; view.note = 'Launched. Constellation of ' + (n + 2) + '. ' + M(s.cash) + ' left.'; save(); } render(); });
       card.appendChild(b); if (price && n) card.appendChild(el('small', '', 'Every sister costs more than the last: more operators, more ground contacts, more coordination.')); body.appendChild(card); }
     { const card = el('div', 'hinfo'); card.appendChild(el('b', '', s.base ? 'Own ground station · built' : 'Own ground station'));
-      card.appendChild(el('p', '', 'A dish of your own, mid-way on every half orbit, in free play. It takes your four oldest images as you pass, without a ring to fly through. And no station charges you a fee again.'));
+      card.appendChild(el('p', '', 'A ground station of your own, mid-way on every half orbit, in free play. It takes your four oldest images as you pass, without a ring to fly through. And no station charges you a fee again.'));
       if (!s.base) { const b = el('button', 'hbtn on', (view.buy === 'base' ? 'Tap again · ' : 'Build · ') + M(CC.BASE_PRICE));
         b.addEventListener('click', () => { if ((s.cash || 0) < CC.BASE_PRICE) { view.buy = null; view.note = 'The station costs ' + M(CC.BASE_PRICE) + '. You have ' + M(s.cash || 0) + '.'; } else if (view.buy !== 'base') { view.buy = 'base'; view.note = 'The station costs ' + M(CC.BASE_PRICE) + '. Tap again to build.'; } else { CC.buyBase(s); view.buy = null; view.note = 'Built. ' + M(s.cash) + ' left.'; save(); } render(); });
         card.appendChild(b); }
       body.appendChild(card); }
     { const card = el('div', 'hinfo'); card.appendChild(el('b', '', 'Why more than one?'));
-      card.appendChild(el('p', '', 'One satellite gives you a picture. To see change you need the same place from the same angle again, and a single satellite repeats its exact track after a day at best, often many. More satellites on that track cut the wait to hours or minutes. Each flies its own slightly turned orbit, because the Earth rotates underneath. That is the product: not images, but knowing what changed since the last one.'));
+      card.appendChild(el('p', '', 'One satellite gives you a picture. To see change you need the same place from the same lane again, and a single satellite repeats its exact track after a day at best, often many. More satellites on that track cut the wait to hours or minutes. Each flies its own slightly turned orbit, because the Earth rotates underneath. That is the product: not images, but knowing what changed since the last one.'));
       card.appendChild(el('p', '', 'A satellite this low is slowed by the last traces of air and carries fuel for a few years. Then it comes down and burns up, by design. A constellation is never finished. It is replenished.')); body.appendChild(card); }
   } else if (view.tab === 'livery') {
     const sw = (kind, cat, cur, label) => {
