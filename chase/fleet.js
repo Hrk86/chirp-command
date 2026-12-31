@@ -211,7 +211,10 @@ CC.streak = s => { const ds = s.days || [], now = new Date(); let n = 0; for (le
 CC.streakPct = s => Math.min(5, CC.streak(s)) * 10;
 CC.EXCESS = 20;    // what the insurer keeps back when a satellite is lost outright: dearer than repairing it would have been
 /* Damage belongs to the airframe that took it: a spare airframe in the hangar is a way to keep flying while the other waits for repair. */
-CC.dmgOf = (store, id) => { let all = store.dmg; if (!all || all.solar != null) all = store.dmg = all && all.solar != null ? { [store.ship]: { solar: all.solar | 0, radar: all.radar | 0, wheels: all.wheels | 0 } } : {}; id = id || store.ship; return all[id] || (all[id] = { solar: 0, radar: 0, wheels: 0 }); };
+CC.runDmg = null;   // Operations flies a fresh satellite on every run: while one is flying, its damage lives here and nowhere else
+CC.HOT_ORBIT = 4;    // the orbit in which the Operations music changes from the calm theme to the driving one
+CC.PATCH_A = 5;      // grade A images in one downlink that earn a repair in flight
+CC.dmgOf = (store, id) => { if (CC.runDmg && (!id || id === store.ship)) return CC.runDmg; let all = store.dmg; if (!all || all.solar != null) all = store.dmg = all && all.solar != null ? { [store.ship]: { solar: all.solar | 0, radar: all.radar | 0, wheels: all.wheels | 0 } } : {}; id = id || store.ship; return all[id] || (all[id] = { solar: 0, radar: 0, wheels: 0 }); };
 CC.dmgTotal = (store, id) => { const d = CC.dmgOf(store, id); return (d.solar || 0) + (d.radar || 0) + (d.wheels || 0); };
 /* Repairs go level by level, worst system first, for as long as the money lasts. Returns how many levels were mended. */
 CC.repair = function (store, id) { const d = CC.dmgOf(store, id); let n = 0; while ((store.cash || 0) >= CC.REPAIR) { const k = ['solar', 'radar', 'wheels'].sort((a, b) => (d[b] || 0) - (d[a] || 0))[0]; if (!d[k]) break; d[k]--; store.cash = Math.round((store.cash - CC.REPAIR) * 10) / 10; n++; } return n; };
